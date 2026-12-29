@@ -58,7 +58,7 @@ export function applyDelivery(
   const points = DELIVERY_POINTS * state.combo;
   const timeBonus = fast ? FAST_DELIVERY_TIME : DELIVERY_TIME;
   state.score += points;
-  state.timeLeft += timeBonus;
+  state.timeLeft = Math.max(0, state.timeLeft + timeBonus);
   state.deliveries += 1;
   return { points, timeBonus, fast };
 }

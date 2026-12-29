@@ -83,6 +83,13 @@ export function createCarView(scene: Scene) {
     },
     dispose() {
       scene.remove(root);
+      root.traverse((obj) => {
+        const mesh = obj as Mesh;
+        mesh.geometry?.dispose();
+        const mat = mesh.material;
+        if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
+        else mat?.dispose();
+      });
     },
   };
 }

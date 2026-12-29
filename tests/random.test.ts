@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createRng, createShuffleBag, parseSeedParam } from "../src/core/random";
+import { createRng, createShuffleBag, freshSeed, parseSeedParam } from "../src/core/random";
 
 describe("seeded rng", () => {
   it("replays the same numbers for the same seed", () => {
@@ -23,6 +23,13 @@ describe("seeded rng", () => {
     expect(parseSeedParam("debug=1&seed=7")).toBe(7);
     expect(parseSeedParam("?debug=1")).toBeNull();
     expect(parseSeedParam("?seed=nope")).toBeNull();
+  });
+
+  it("mints a nonzero fresh seed and does not collapse to one value", () => {
+    const seen = new Set<number>();
+    for (let i = 0; i < 24; i++) seen.add(freshSeed());
+    expect([...seen].every((n) => n > 0)).toBe(true);
+    expect(seen.size).toBeGreaterThan(8);
   });
 
   it("draws every bag item once before repeating, same seed same order", () => {
