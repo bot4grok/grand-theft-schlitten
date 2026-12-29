@@ -281,10 +281,16 @@ export function createShell(opts: {
         fsm.send({ type: "PAUSE" });
         overlay.showPaused();
         lastTime = 0;
+        perf.stopLoop();
+        render();
       }
     },
     () => {
       lastTime = 0;
+      if (fsm.getState() === "paused") {
+        render();
+        return;
+      }
       if (!perf.isLooping()) perf.startLoop();
     },
   );
@@ -306,6 +312,9 @@ export function createShell(opts: {
       if (fsm.getState() !== "playing") return;
       fsm.send({ type: "PAUSE" });
       overlay.showPaused();
+      lastTime = 0;
+      perf.stopLoop();
+      render();
     },
     resume() {
       if (fsm.getState() !== "paused") return;
@@ -314,11 +323,14 @@ export function createShell(opts: {
       overlay.showPlaying({ touch: perf.isMobile() });
       lastTime = 0;
       accumulator = 0;
+      perf.startLoop();
     },
     restart() {
       if (fsm.getState() !== "result") return;
       fsm.send({ type: "RESTART" });
       showTitleTown();
+      lastTime = 0;
+      perf.startLoop();
     },
     layout(width: number, height: number) {
       applyAspect(camera, width, height);

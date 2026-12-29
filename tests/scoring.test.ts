@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { START_SECONDS } from "../src/core/config";
+import { START_SECONDS, formatTime } from "../src/core/config";
 import {
   applyCrash,
   applyDelivery,
@@ -51,5 +51,7 @@ describe("timer and scoring", () => {
     expect(s.ended).toBe(true);
     tickTimer(s, 1, false);
     expect(s.timeLeft).toBe(0);
+    expect(formatTime(0)).toBe("0:00");
+    expect(formatTime(-4)).toBe("0:00");
   });
 });
