@@ -4,6 +4,11 @@ Solo-Lieferfahrspiel in Low-Poly-3D: Du ratterst mit einem klapprigen Transporte
 
 Spielen: https://bot4grok.github.io/grand-theft-schlitten/
 
+## Steuern
+
+- **PC:** WASD oder Pfeiltasten. Vorwärts, rückwärts, links und rechts lenken.
+- **Handy:** Automatisch Gas. Antippen der linken oder rechten Hälfte lenkt um 45°. Beide Hälften gleichzeitig bremsen.
+
 ## Entwickeln
 
 ```bash
@@ -21,6 +26,4 @@ npm run preview
 
 `?debug=1` zeigt FPS, Pixelratio, Draw Calls und Dreiecke.
 
-## Stand
-
-Phase 1: Grundgerüst, leere Schneestadt mit Nebel, fester Simulationsschritt, Performance-Manager und Deploy auf GitHub Pages.
+Eine neue Auftragsart kommt als Modul nach `src/jobs/` und ein Eintrag in `src/jobs/registry.ts`.

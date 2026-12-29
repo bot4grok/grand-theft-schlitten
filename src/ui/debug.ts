@@ -3,7 +3,7 @@ import type { WebGLRenderer } from "three";
 export function mountDebugOverlay(
   renderer: WebGLRenderer,
   getDpr: () => number,
-  getExtra?: () => { hidden: boolean; seed: number | null },
+  getExtra?: () => { hidden: boolean; seed: number | null; calls?: number; triangles?: number },
 ) {
   const el = document.createElement("div");
   el.id = "debug";
@@ -22,8 +22,8 @@ export function mountDebugOverlay(
       fps,
       frameMs,
       dpr: getDpr(),
-      calls: info.render.calls,
-      triangles: info.render.triangles,
+      calls: extra?.calls ?? info.render.calls,
+      triangles: extra?.triangles ?? info.render.triangles,
       geometries: info.memory.geometries,
       textures: info.memory.textures,
       hidden: extra?.hidden ?? false,

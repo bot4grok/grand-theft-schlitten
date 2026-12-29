@@ -1,2 +1,134 @@
-/** Kinematic arcade driving. Filled in a later phase. */
-export {};
+import {
+  CAR_ACCEL,
+  CAR_AXLE,
+  CAR_BRAKE,
+  CAR_COAST,
+  CAR_MAX_SPEED,
+  CAR_RADIUS,
+  CAR_REVERSE_SPEED,
+  CAR_SLIP,
+  CAR_STEER,
+  IMPULSE_DEG,
+  IMPULSE_TIME,
+  MAX_QUEUED_DEG,
+  clamp,
+  wrapAngle,
+} from "../core/config";
+import type { DriveInput } from "../input/input";
+import type { Aabb, CollisionWorld } from "../town/collision";
+import { resolveCar } from "../town/collision";
+
+export type CarState = {
+  x: number;
+  z: number;
+  heading: number;
+  speed: number;
+  vx: number;
+  vz: number;
+  queuedDeg: number;
+  roll: number;
+  bounce: number;
+  bounceVel: number;
+  wheel: number;
+};
+
+export function createCar(x: number, z: number, heading: number): CarState {
+  return {
+    x,
+    z,
+    heading,
+    speed: 0,
+    vx: 0,
+    vz: 0,
+    queuedDeg: 0,
+    roll: 0,
+    bounce: 0,
+    bounceVel: 0,
+    wheel: 0,
+  };
+}
+
+function enqueueTurn(car: CarState, impulseDeg: number) {
+  if (impulseDeg === 0) return;
+  const next = car.queuedDeg + impulseDeg;
+  if (Math.abs(next) > MAX_QUEUED_DEG + 1e-6 && Math.abs(next) > Math.abs(car.queuedDeg)) {
+    return;
+  }
+  car.queuedDeg = clamp(next, -MAX_QUEUED_DEG, MAX_QUEUED_DEG);
+}
+
+export function updateCar(car: CarState, dt: number, input: DriveInput, world: CollisionWorld) {
+  if (input.cancelTurns) car.queuedDeg = 0;
+  enqueueTurn(car, input.turnImpulse);
+
+  const maxSpeed = input.throttle < 0 ? CAR_REVERSE_SPEED : CAR_MAX_SPEED;
+  let target = input.throttle * maxSpeed;
+  if (input.brake) target = 0;
+  const rate = input.brake || Math.abs(target) < Math.abs(car.speed) ? CAR_BRAKE : CAR_ACCEL;
+  if (input.throttle === 0 && !input.brake) {
+    const coast = Math.sign(car.speed) * Math.min(Math.abs(car.speed), CAR_COAST * dt);
+    car.speed -= coast;
+  } else {
+    const delta = target - car.speed;
+    const step = Math.sign(delta) * Math.min(Math.abs(delta), rate * dt);
+    car.speed += step;
+  }
+  car.speed = clamp(car.speed, -CAR_REVERSE_SPEED, CAR_MAX_SPEED);
+
+  const moving = Math.abs(car.speed) > 0.35;
+  if (moving) {
+    const steerSign = car.speed < 0 ? -1 : 1;
+    car.heading = wrapAngle(car.heading - input.steer * CAR_STEER * steerSign * dt);
+    if (car.queuedDeg !== 0) {
+      const maxDeg = (IMPULSE_DEG / IMPULSE_TIME) * dt;
+      const step = clamp(car.queuedDeg, -maxDeg, maxDeg);
+      car.heading = wrapAngle(car.heading + (step * Math.PI) / 180);
+      car.queuedDeg -= step;
+    }
+  }
+
+  const hx = Math.sin(car.heading);
+  const hz = Math.cos(car.heading);
+  const tx = hx * car.speed;
+  const tz = hz * car.speed;
+  const slip = 1 - Math.exp(-CAR_SLIP * dt);
+  car.vx += (tx - car.vx) * slip;
+  car.vz += (tz - car.vz) * slip;
+  car.x += car.vx * dt;
+  car.z += car.vz * dt;
+
+  const hit = resolveCar(car, CAR_RADIUS, CAR_AXLE, world);
+  if (hit.hitWall) {
+    car.speed *= 0.55;
+    car.vx *= 0.55;
+    car.vz *= 0.55;
+    car.bounceVel = 1.8;
+  }
+
+  const steerAmount = moving ? input.steer + Math.sign(car.queuedDeg) * 0.6 : 0;
+  car.roll = lerpVis(car.roll, -steerAmount * 0.18, dt, 8);
+  car.bounceVel += -car.bounce * 42 * dt;
+  car.bounceVel *= Math.exp(-8 * dt);
+  car.bounce += car.bounceVel * dt;
+  car.wheel += car.speed * dt * 0.9;
+
+  return hit;
+}
+
+function lerpVis(a: number, b: number, dt: number, rate: number): number {
+  return a + (b - a) * (1 - Math.exp(-rate * dt));
+}
+
+export function carCircles(car: CarState): { x: number; z: number }[] {
+  const hx = Math.sin(car.heading);
+  const hz = Math.cos(car.heading);
+  return [
+    { x: car.x + hx * CAR_AXLE, z: car.z + hz * CAR_AXLE },
+    { x: car.x - hx * CAR_AXLE, z: car.z - hz * CAR_AXLE },
+  ];
+}
+
+export function carAabbHint(car: CarState): Aabb {
+  const r = CAR_RADIUS + CAR_AXLE;
+  return { minX: car.x - r, maxX: car.x + r, minZ: car.z - r, maxZ: car.z + r };
+}

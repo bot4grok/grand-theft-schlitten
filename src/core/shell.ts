@@ -1,11 +1,32 @@
 import type { PerspectiveCamera, Scene, WebGLRenderer } from "three";
+import { Color, DirectionalLight, Fog, HemisphereLight } from "three";
+import { createSfx } from "../audio/sfx";
+import { createInput, type DriveInput } from "../input/input";
+import { createJob } from "../jobs/registry";
+import type { JobContext, JobModule } from "../jobs/types";
+import { applyAspect, updateChaseCamera } from "../render/chase-camera";
+import { createFx } from "../render/fx";
 import type { createPerformance } from "../render/performance";
+import { FOG_COLOR } from "../render/renderer";
+import { loadHighScore, saveHighScore } from "../save/highscore";
+import { addTownView, setInstanceTipped, type TownView } from "../town/build-meshes";
+import { asWorld, generateTown, type Town } from "../town/generate";
+import { houseNode, nearestNode, nextWaypoint, shortestPath } from "../town/route";
+import type { createOverlay } from "../ui/overlay";
+import { createCar, type CarState } from "../vehicle/car";
+import { updateCar } from "../vehicle/car";
+import { createCarView } from "../vehicle/car-view";
+import { CAMERA_FAR, FOG_FAR, FOG_NEAR } from "./config";
 import { createFsm } from "./fsm";
+import { createRng, freshSeed, type Rng } from "./random";
+import { applyCrash, applyDelivery, createScoreState, tickTimer, type ScoreState } from "./scoring";
 
 export const FIXED_DT = 1 / 60;
 export const MAX_STEPS = 4;
 
 type Performance = ReturnType<typeof createPerformance>;
+type Overlay = ReturnType<typeof createOverlay>;
+type Composer = { render: () => void; setSize: (w: number, h: number) => void };
 
 export function advanceSimulation(
   accumulator: number,
@@ -22,40 +43,234 @@ export function advanceSimulation(
   return acc;
 }
 
+type Tip = { id: string; x: number; z: number; yaw: number; t: number };
+
 export function createShell(opts: {
   renderer: WebGLRenderer;
   scene: Scene;
   camera: PerspectiveCamera;
+  overlay: Overlay;
   perf: Performance;
+  input: ReturnType<typeof createInput>;
+  composer?: Composer;
+  seed?: number | null;
   onRendered?: () => void;
 }) {
-  const { renderer, scene, camera, perf } = opts;
-  const fsm = createFsm("playing");
+  const { renderer, scene, camera, overlay, perf, input } = opts;
+  const fsm = createFsm();
+  const sfx = createSfx();
+  let rng: Rng = createRng(1);
+  let town: Town | null = null;
+  let view: TownView | null = null;
+  let car: CarState | null = null;
+  let carView: ReturnType<typeof createCarView> | null = null;
+  let job: JobModule | null = null;
+  let score: ScoreState = createScoreState();
+  let fx: ReturnType<typeof createFx> | null = null;
   let lastTime = 0;
   let accumulator = 0;
+  let simTime = 0;
+  let lastDeliveryAt: number | null = null;
+  let tips: Tip[] = [];
+  let titleAngle = 0;
+  let previousHouse: number | null = null;
+
+  scene.background = new Color(FOG_COLOR);
+  scene.fog = new Fog(FOG_COLOR, FOG_NEAR, FOG_FAR);
+  const hemi = new HemisphereLight(0xc9dbf2, 0x3a4450, 0.7);
+  scene.add(hemi);
+  const sun = new DirectionalLight(0xffe6c4, 1.15);
+  sun.position.set(48, 70, 28);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.near = 10;
+  sun.shadow.camera.far = 220;
+  sun.shadow.camera.left = -90;
+  sun.shadow.camera.right = 90;
+  sun.shadow.camera.top = 90;
+  sun.shadow.camera.bottom = -90;
+  sun.shadow.bias = -0.0004;
+  scene.add(sun);
 
   function render() {
-    renderer.render(scene, camera);
+    if (opts.composer) opts.composer.render();
+    else renderer.render(scene, camera);
     opts.onRendered?.();
   }
 
-  function simulate(_dt: number) {
-    // Vehicle and jobs hook in here in later phases.
+  function jobCtx(): JobContext {
+    return {
+      town: town!,
+      playSfx: (name) => sfx.play(name),
+      fail: () => {},
+      complete: () => {
+        if (!job || !score) return;
+        const gap = lastDeliveryAt === null ? null : simTime - lastDeliveryAt;
+        const result = applyDelivery(score, job.pathLength(), gap);
+        lastDeliveryAt = simTime;
+        previousHouse = job.houseId();
+        overlay.toast(result.fast ? `Schnell! +${result.timeBonus}s  +${result.points}` : `+${result.timeBonus}s  +${result.points}`);
+        job.dispose();
+        job = createJob(scene, previousHouse);
+        job.start(jobCtx(), rng);
+      },
+    };
+  }
+
+  function disposeRound() {
+    job?.dispose();
+    job = null;
+    carView?.dispose();
+    carView = null;
+    view?.dispose();
+    view = null;
+    fx?.dispose();
+    fx = null;
+    town = null;
+    car = null;
+    tips = [];
+  }
+
+  function showTitleTown() {
+    disposeRound();
+    rng = createRng(opts.seed ?? 20261229);
+    town = generateTown(rng.seed);
+    view = addTownView(scene, town);
+    fx = createFx(scene, view.chimneys);
+    overlay.showTitle(loadHighScore());
+    titleAngle = 0;
+    render();
+  }
+
+  function beginRound() {
+    disposeRound();
+    rng = createRng(opts.seed ?? freshSeed());
+    town = generateTown(rng.seed);
+    view = addTownView(scene, town);
+    fx = createFx(scene, view.chimneys);
+    car = createCar(town.spawn.x, town.spawn.z, town.spawn.heading);
+    carView = createCarView(scene);
+    carView.sync(car);
+    score = createScoreState();
+    lastDeliveryAt = null;
+    simTime = 0;
+    previousHouse = null;
+    job = createJob(scene, null);
+    job.start(jobCtx(), rng);
+    overlay.showPlaying();
+    overlay.setHud(score.timeLeft, score.score, score.combo);
+    lastTime = 0;
+    accumulator = 0;
+    perf.startLoop();
+  }
+
+  function endRound() {
+    if (fsm.getState() !== "playing") return;
+    perf.stopLoop();
+    sfx.play("over");
+    const previous = loadHighScore();
+    const best = saveHighScore(score.score);
+    fsm.send({ type: "END" });
+    overlay.showResult({
+      score: score.score,
+      best,
+      newBest: score.score > previous,
+      deliveries: score.deliveries,
+    });
+    render();
+  }
+
+  function step(dt: number) {
+    if (!car || !town || !view) return;
+    input.tick(performance.now() / 1000);
+    const touch = perf.isMobile() || input.isTouching();
+    const drive: DriveInput = input.sample(touch);
+    const hit = updateCar(car, dt, drive, asWorld(town));
+    for (const ob of hit.obstacles) {
+      const penalty = applyCrash(score, ob.kind, ob.id);
+      if (penalty > 0) {
+        ob.live = false;
+        sfx.play("crash");
+        overlay.toast(ob.kind === "snowman" ? `−${penalty}s Schneemann` : `−${penalty}s Zaun`);
+        const x = (ob.aabb.minX + ob.aabb.maxX) / 2;
+        const z = (ob.aabb.minZ + ob.aabb.maxZ) / 2;
+        const yaw = ob.aabb.maxZ - ob.aabb.minZ > ob.aabb.maxX - ob.aabb.minX ? 0 : Math.PI / 2;
+        tips.push({ id: ob.id, x, z, yaw, t: 0 });
+      }
+    }
+    for (const tip of tips) {
+      tip.t += dt;
+      const rec = view.obstacleIndex.get(tip.id);
+      if (!rec) continue;
+      const tilt = Math.min(1, tip.t / 0.45) * (Math.PI / 2);
+      const sink = Math.max(0, tip.t - 0.45) * 1.4;
+      setInstanceTipped(rec.mesh, rec.index, tip.x, tip.z, tip.yaw, tilt, -sink);
+    }
+    job?.update(dt, car);
+    carView?.sync(car);
+    tickTimer(score, dt, false);
+    simTime += dt;
+    if (score.ended) endRound();
+  }
+
+  function updateArrow() {
+    if (!car || !town || !job || fsm.getState() !== "playing") {
+      overlay.setArrow(0, 0, false);
+      return;
+    }
+    const target = job.target();
+    const from = nearestNode(town, car.x, car.z);
+    let path = shortestPath(town, from, nearestNode(town, target.x, target.z));
+    if (job.houseId() !== null) {
+      const h = town.houses.find((x) => x.id === job!.houseId());
+      if (h) path = shortestPath(town, from, houseNode(town, h));
+    }
+    const wp = nextWaypoint(path, car.x, car.z) ?? target;
+    const dx = wp.x - car.x;
+    const dz = wp.z - car.z;
+    const world = Math.atan2(dx, dz);
+    const rel = world - car.heading;
+    const deg = (-rel * 180) / Math.PI;
+    overlay.setArrow(deg, Math.hypot(target.x - car.x, target.z - car.z), true);
+  }
+
+  function framePlaying(dt: number) {
+    accumulator = advanceSimulation(accumulator + dt, step);
+    if (car && town) updateChaseCamera(camera, car, town.walls, dt);
+    carView?.sync(car!);
+    overlay.setHud(score.timeLeft, score.score, score.combo);
+    updateArrow();
+  }
+
+  function frameTitle(dt: number) {
+    titleAngle += dt * 0.12;
+    camera.position.set(Math.sin(titleAngle) * 52, 28, Math.cos(titleAngle) * 52);
+    camera.lookAt(0, 2, 0);
+    camera.far = CAMERA_FAR;
+    camera.updateProjectionMatrix();
   }
 
   perf.setOnFrame((now) => {
     if (lastTime === 0) lastTime = now;
-    const elapsed = Math.min(0.1, (now - lastTime) / 1000);
+    const dt = Math.min(0.1, (now - lastTime) / 1000);
     lastTime = now;
-    if (fsm.getState() === "playing") {
-      accumulator = advanceSimulation(accumulator + elapsed, simulate);
-    }
+    const state = fsm.getState();
+    if (state === "playing") framePlaying(dt);
+    else if (state === "title") frameTitle(dt);
+    else if (state === "result") frameTitle(dt * 0.35);
+    fx?.update(dt, state === "playing" ? car : null, camera);
+    if (view) fx?.pulseLights(view.lights, now / 1000);
     render();
   });
 
   perf.setVisibilityHandlers(
     () => {
-      lastTime = 0;
+      sfx.suspend();
+      if (fsm.getState() === "playing") {
+        fsm.send({ type: "PAUSE" });
+        overlay.showPaused();
+        lastTime = 0;
+      }
     },
     () => {
       lastTime = 0;
@@ -65,16 +280,49 @@ export function createShell(opts: {
 
   return {
     boot() {
+      showTitleTown();
       lastTime = 0;
-      accumulator = 0;
-      render();
       perf.startLoop();
     },
-    getState() {
-      return fsm.getState();
+    start() {
+      if (fsm.getState() !== "title") return;
+      sfx.unlock();
+      sfx.play("start");
+      fsm.send({ type: "START" });
+      beginRound();
+    },
+    pause() {
+      if (fsm.getState() !== "playing") return;
+      fsm.send({ type: "PAUSE" });
+      overlay.showPaused();
+    },
+    resume() {
+      if (fsm.getState() !== "paused") return;
+      sfx.unlock();
+      fsm.send({ type: "RESUME" });
+      overlay.showPlaying();
+      lastTime = 0;
+      accumulator = 0;
+    },
+    restart() {
+      if (fsm.getState() !== "result") return;
+      fsm.send({ type: "RESTART" });
+      showTitleTown();
+    },
+    layout(width: number, height: number) {
+      applyAspect(camera, width, height);
+      opts.composer?.setSize(width, height);
+      input.setWidth(width);
     },
     requestRender() {
       if (!perf.isLooping()) render();
     },
+    getState() {
+      return fsm.getState();
+    },
+    getSeed() {
+      return rng.seed;
+    },
+    endRound,
   };
 }
