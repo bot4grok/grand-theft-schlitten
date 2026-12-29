@@ -75,8 +75,9 @@ export function createCarView(scene: Scene) {
     root,
     sync(car: CarState) {
       root.position.set(car.x, car.bounce * 0.12, car.z);
-      root.rotation.y = car.heading;
-      body.rotation.z = car.roll;
+      root.rotation.y = car.heading + Math.sin(car.wheel * 22) * car.shake * 0.18;
+      body.rotation.z = car.roll + Math.sin(car.wheel * 10) * car.shake * 0.1;
+      body.rotation.x = Math.sin(car.wheel * 14) * car.shake * 0.12;
       body.position.y = Math.abs(car.bounce) * 0.05;
       for (const w of wheels) w.rotation.x = car.wheel;
     },

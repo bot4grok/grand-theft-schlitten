@@ -4,15 +4,20 @@ import {
   DynamicDrawUsage,
   InstancedMesh,
   Matrix4,
+  Mesh,
   MeshBasicMaterial,
+  MeshLambertMaterial,
   PlaneGeometry,
+  PointLight,
   Quaternion,
   Scene,
+  SphereGeometry,
   Vector3,
   type Camera,
 } from "three";
 import { townExtent } from "../core/config";
 import type { CarState } from "../vehicle/car";
+import { burstOffsets, exhaustOffset, shatterOffsets } from "./burst";
 
 function makeSoftTexture(color: string, size = 32): CanvasTexture {
   const c = document.createElement("canvas");
@@ -31,9 +36,27 @@ function makeSoftTexture(color: string, size = 32): CanvasTexture {
 
 type Puff = { x: number; y: number; z: number; s: number; life: number; ch: number };
 
+type Particle = {
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  s: number;
+  life: number;
+  decay: number;
+  gravity: number;
+  kind: "puff" | "chunk";
+};
+
+const PARTICLE_POOL = 64;
+const EXHAUST = 10;
+
 export function createFx(scene: Scene, chimneys: { x: number; y: number; z: number }[]) {
   const snowTex = makeSoftTexture("rgba(255,255,255,0.9)");
   const smokeTex = makeSoftTexture("rgba(220,226,235,0.7)");
+  const puffTex = makeSoftTexture("rgba(255,255,255,0.95)");
   const dummy = new Matrix4();
   const q = new Quaternion();
   const p = new Vector3();
@@ -99,7 +122,100 @@ export function createFx(scene: Scene, chimneys: { x: number; y: number; z: numb
   );
   scene.add(sprayMesh);
 
+  const puffMat = new MeshBasicMaterial({
+    map: puffTex,
+    transparent: true,
+    depthWrite: false,
+    opacity: 0.75,
+  });
+  const puffMesh = new InstancedMesh(new PlaneGeometry(1, 1), puffMat, PARTICLE_POOL);
+  puffMesh.instanceMatrix.setUsage(DynamicDrawUsage);
+  scene.add(puffMesh);
+
+  const chunkMat = new MeshLambertMaterial({ color: 0xeef4fb });
+  const chunkMesh = new InstancedMesh(new SphereGeometry(0.32, 6, 5), chunkMat, PARTICLE_POOL);
+  chunkMesh.instanceMatrix.setUsage(DynamicDrawUsage);
+  chunkMesh.castShadow = true;
+  scene.add(chunkMesh);
+
+  const exhaustMesh = new InstancedMesh(
+    new PlaneGeometry(0.95, 0.95),
+    new MeshBasicMaterial({
+      map: smokeTex,
+      color: 0xb8c2ce,
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.55,
+    }),
+    EXHAUST,
+  );
+  scene.add(exhaustMesh);
+  const exhaust: { t: number; side: number }[] = [];
+  for (let i = 0; i < EXHAUST; i++) exhaust.push({ t: i / EXHAUST, side: i % 2 === 0 ? -1 : 1 });
+
+  const glowMat = new MeshBasicMaterial({
+    color: 0xffe08a,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+  });
+  const glow = new Mesh(new PlaneGeometry(1.8, 2.6), glowMat);
+  glow.visible = false;
+  scene.add(glow);
+  const porch = new PointLight(0xffc45c, 0, 14, 2);
+  porch.visible = false;
+  scene.add(porch);
+  let glowLife = 0;
+  let glowX = 0;
+  let glowY = 1.4;
+  let glowZ = 0;
+
+  const particles: Particle[] = [];
+  for (let i = 0; i < PARTICLE_POOL; i++) {
+    particles.push({
+      x: 0, y: -20, z: 0, vx: 0, vy: 0, vz: 0, s: 0.2, life: 0, decay: 1, gravity: 0, kind: "puff",
+    });
+  }
+  let cursor = 0;
+
+  function spawn(kind: "puff" | "chunk", x: number, y: number, z: number, bit: {
+    vx: number; vy: number; vz: number; s: number; gravity: number; decay: number;
+  }) {
+    const slot = particles[cursor % PARTICLE_POOL]!;
+    cursor += 1;
+    slot.kind = kind;
+    slot.x = x;
+    slot.y = y;
+    slot.z = z;
+    slot.vx = bit.vx;
+    slot.vy = bit.vy;
+    slot.vz = bit.vz;
+    slot.s = bit.s;
+    slot.gravity = bit.gravity;
+    slot.decay = bit.decay;
+    slot.life = 1;
+  }
+
+  const hide = new Matrix4().makeScale(0, 0, 0);
+
   return {
+    burstPuff(x: number, y: number, z: number) {
+      for (const bit of burstOffsets(8)) spawn("puff", x, y, z, bit);
+    },
+    shatterSnowman(x: number, z: number) {
+      for (const bit of shatterOffsets(6)) spawn("chunk", x, 0.9, z, bit);
+      for (const bit of burstOffsets(6)) spawn("puff", x, 0.7, z, bit);
+    },
+    doorGlow(x: number, y: number, z: number) {
+      glowLife = 1;
+      glowX = x;
+      glowY = y;
+      glowZ = z;
+      glow.position.set(x, y, z);
+      glow.visible = true;
+      porch.position.set(x, y + 0.4, z);
+      porch.visible = true;
+    },
     update(dt: number, car: CarState | null, camera: Camera) {
       const billboard = camera.quaternion;
       for (let i = 0; i < flakePos.length; i++) {
@@ -168,6 +284,83 @@ export function createFx(scene: Scene, chimneys: { x: number; y: number; z: numb
       } else {
         sprayMesh.visible = false;
       }
+
+      if (car && Math.abs(car.speed) > 1.2) {
+        exhaustMesh.visible = true;
+        for (let i = 0; i < EXHAUST; i++) {
+          const slot = exhaust[i]!;
+          slot.t += dt * (0.85 + Math.abs(car.speed) * 0.04);
+          if (slot.t > 1) slot.t -= 1;
+          const off = exhaustOffset(car.heading, slot.side);
+          const t = slot.t;
+          dummy.compose(
+            p.set(car.x + off.x + off.x * t * 0.2, off.y + t * 1.35, car.z + off.z + off.z * t * 0.2),
+            billboard,
+            s.set(0.55 + t * 1.15, 0.55 + t * 1.15, 0.55 + t * 1.15),
+          );
+          exhaustMesh.setMatrixAt(i, dummy);
+        }
+        exhaustMesh.instanceMatrix.needsUpdate = true;
+      } else {
+        exhaustMesh.visible = false;
+      }
+
+      let livePuff = false;
+      let liveChunk = false;
+      for (let i = 0; i < particles.length; i++) {
+        const bit = particles[i]!;
+        if (bit.life <= 0) {
+          puffMesh.setMatrixAt(i, hide);
+          chunkMesh.setMatrixAt(i, hide);
+          continue;
+        }
+        bit.life -= dt * bit.decay;
+        bit.vy += bit.gravity * dt;
+        bit.x += bit.vx * dt;
+        bit.y += bit.vy * dt;
+        bit.z += bit.vz * dt;
+        if (bit.kind === "chunk" && bit.y < 0.22) {
+          bit.y = 0.22;
+          bit.vy *= -0.28;
+          bit.vx *= 0.7;
+          bit.vz *= 0.7;
+        }
+        const sc = bit.s * Math.max(0, bit.life);
+        dummy.compose(p.set(bit.x, bit.y, bit.z), billboard, s.set(sc, sc, sc));
+        if (bit.kind === "puff") {
+          puffMesh.setMatrixAt(i, dummy);
+          chunkMesh.setMatrixAt(i, hide);
+          livePuff = true;
+        } else {
+          dummy.compose(
+            p.set(bit.x, bit.y, bit.z),
+            q.setFromAxisAngle(new Vector3(1, 1, 0).normalize(), (1 - bit.life) * 8),
+            s.set(sc, sc, sc),
+          );
+          chunkMesh.setMatrixAt(i, dummy);
+          puffMesh.setMatrixAt(i, hide);
+          liveChunk = true;
+        }
+      }
+      puffMesh.instanceMatrix.needsUpdate = true;
+      chunkMesh.instanceMatrix.needsUpdate = true;
+      puffMesh.visible = livePuff;
+      chunkMesh.visible = liveChunk;
+
+      if (glowLife > 0) {
+        glowLife -= dt * 1.15;
+        const a = Math.max(0, glowLife);
+        glowMat.opacity = 0.85 * a;
+        porch.intensity = 5.5 * a;
+        glow.position.set(glowX, glowY, glowZ);
+        glow.quaternion.copy(billboard);
+        glow.visible = a > 0.02;
+        porch.visible = a > 0.02;
+      } else {
+        glow.visible = false;
+        porch.visible = false;
+        porch.intensity = 0;
+      }
     },
     pulseLights(mesh: InstancedMesh, t: number) {
       const c = new Color();
@@ -180,15 +373,24 @@ export function createFx(scene: Scene, chimneys: { x: number; y: number; z: numb
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     },
     dispose() {
-      scene.remove(snow, smoke, trackMesh, sprayMesh);
+      scene.remove(snow, smoke, trackMesh, sprayMesh, puffMesh, chunkMesh, exhaustMesh, glow, porch);
       snow.geometry.dispose();
       smoke.geometry.dispose();
       trackMesh.geometry.dispose();
       sprayMesh.geometry.dispose();
+      puffMesh.geometry.dispose();
+      chunkMesh.geometry.dispose();
+      exhaustMesh.geometry.dispose();
+      (exhaustMesh.material as MeshBasicMaterial).dispose();
+      glow.geometry.dispose();
       flakeMat.dispose();
       smokeMat.dispose();
+      puffMat.dispose();
+      chunkMat.dispose();
+      glowMat.dispose();
       snowTex.dispose();
       smokeTex.dispose();
+      puffTex.dispose();
     },
   };
 }

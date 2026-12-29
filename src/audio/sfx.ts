@@ -40,15 +40,19 @@ export function createSfx() {
       if (name === "ok") {
         tone(ctx, 523, 0.1, "square", 0.07);
         tone(ctx, 659, 0.14, "square", 0.07, 0.07);
-        tone(ctx, 784, 0.18, "triangle", 0.06, 0.14);
+        tone(ctx, 784, 0.22, "triangle", 0.07, 0.14);
+        tone(ctx, 1046, 0.16, "sine", 0.04, 0.2);
       } else if (name === "fail" || name === "crash") {
-        tone(ctx, 180, 0.16, "sawtooth", 0.06, 0, 90);
-        tone(ctx, 90, 0.22, "triangle", 0.05, 0.05);
+        tone(ctx, 160, 0.12, "sawtooth", 0.07, 0, 70);
+        tone(ctx, 90, 0.22, "triangle", 0.06, 0.04, 40);
+        tone(ctx, 55, 0.28, "square", 0.04, 0.08);
       } else if (name === "drop") {
         tone(ctx, 240, 0.12, "triangle", 0.07, 0, 420);
+        tone(ctx, 180, 0.1, "sine", 0.04, 0.08);
       } else if (name === "start") {
-        tone(ctx, 392, 0.1, "square", 0.06);
-        tone(ctx, 523, 0.16, "square", 0.06, 0.1);
+        tone(ctx, 196, 0.12, "sawtooth", 0.04, 0, 140);
+        tone(ctx, 392, 0.1, "square", 0.06, 0.08);
+        tone(ctx, 523, 0.16, "square", 0.06, 0.18);
       } else {
         tone(ctx, 174, 0.18, "sawtooth", 0.07);
         tone(ctx, 130, 0.24, "sawtooth", 0.06, 0.1);

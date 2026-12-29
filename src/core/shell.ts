@@ -4,12 +4,13 @@ import { createSfx } from "../audio/sfx";
 import { createInput, type DriveInput } from "../input/input";
 import { createJob } from "../jobs/registry";
 import type { JobContext, JobModule } from "../jobs/types";
-import { applyAspect, updateChaseCamera } from "../render/chase-camera";
+import { applyAspect, snapChaseCamera, updateChaseCamera } from "../render/chase-camera";
 import { createFx } from "../render/fx";
 import type { createPerformance } from "../render/performance";
 import { FOG_COLOR } from "../render/renderer";
 import { loadHighScore, saveHighScore } from "../save/highscore";
-import { addTownView, setInstanceTipped, type TownView } from "../town/build-meshes";
+import { addTownView, setInstanceHidden, setInstanceTipped, type TownView } from "../town/build-meshes";
+import { cameraHeadingFromLook, screenArrowDeg } from "../render/nav";
 import { asWorld, generateTown, type Town } from "../town/generate";
 import { houseNode, nearestNode, nextWaypoint, shortestPath } from "../town/route";
 import type { createOverlay } from "../ui/overlay";
@@ -102,6 +103,10 @@ export function createShell(opts: {
     return {
       town: town!,
       playSfx: (name) => sfx.play(name),
+      celebrate: (_kind, x, y, z) => {
+        fx?.burstPuff(x, y, z);
+        fx?.doorGlow(x, y, z);
+      },
       fail: () => {},
       complete: () => {
         if (!job || !score) return;
@@ -151,13 +156,14 @@ export function createShell(opts: {
     car = createCar(town.spawn.x, town.spawn.z, town.spawn.heading);
     carView = createCarView(scene);
     carView.sync(car);
+    snapChaseCamera(camera, car, town.walls);
     score = createScoreState();
     lastDeliveryAt = null;
     simTime = 0;
     previousHouse = null;
     job = createJob(scene, null);
     job.start(jobCtx(), rng);
-    overlay.showPlaying();
+    overlay.showPlaying({ touch: perf.isMobile() });
     overlay.setHud(score.timeLeft, score.score, score.combo);
     lastTime = 0;
     accumulator = 0;
@@ -194,8 +200,14 @@ export function createShell(opts: {
         overlay.toast(ob.kind === "snowman" ? `−${penalty}s Schneemann` : `−${penalty}s Zaun`);
         const x = (ob.aabb.minX + ob.aabb.maxX) / 2;
         const z = (ob.aabb.minZ + ob.aabb.maxZ) / 2;
-        const yaw = ob.aabb.maxZ - ob.aabb.minZ > ob.aabb.maxX - ob.aabb.minX ? 0 : Math.PI / 2;
-        tips.push({ id: ob.id, x, z, yaw, t: 0 });
+        if (ob.kind === "snowman") {
+          fx?.shatterSnowman(x, z);
+          const rec = view.obstacleIndex.get(ob.id);
+          if (rec) setInstanceHidden(rec.mesh, rec.index);
+        } else {
+          const yaw = ob.aabb.maxZ - ob.aabb.minZ > ob.aabb.maxX - ob.aabb.minX ? 0 : Math.PI / 2;
+          tips.push({ id: ob.id, x, z, yaw, t: 0 });
+        }
       }
     }
     for (const tip of tips) {
@@ -228,9 +240,8 @@ export function createShell(opts: {
     const wp = nextWaypoint(path, car.x, car.z) ?? target;
     const dx = wp.x - car.x;
     const dz = wp.z - car.z;
-    const world = Math.atan2(dx, dz);
-    const rel = world - car.heading;
-    const deg = (-rel * 180) / Math.PI;
+    const camH = cameraHeadingFromLook(camera.position.x, camera.position.z, car.x, car.z);
+    const deg = screenArrowDeg(camH, dx, dz);
     overlay.setArrow(deg, Math.hypot(target.x - car.x, target.z - car.z), true);
   }
 
@@ -300,7 +311,7 @@ export function createShell(opts: {
       if (fsm.getState() !== "paused") return;
       sfx.unlock();
       fsm.send({ type: "RESUME" });
-      overlay.showPlaying();
+      overlay.showPlaying({ touch: perf.isMobile() });
       lastTime = 0;
       accumulator = 0;
     },

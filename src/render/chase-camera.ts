@@ -12,9 +12,93 @@ export function createChaseCamera() {
 export function applyAspect(camera: PerspectiveCamera, width: number, height: number) {
   const aspect = width / Math.max(height, 1);
   camera.aspect = aspect;
-  camera.fov = aspect < 1 ? 64 : 50;
+  camera.fov = aspect < 1 ? 60 : 48;
   camera.updateProjectionMatrix();
   return aspect;
+}
+
+export type ChasePose = { x: number; z: number; heading: number; speed: number };
+
+export function pointInAabb(x: number, z: number, box: Aabb, pad = 0): boolean {
+  return x >= box.minX - pad && x <= box.maxX + pad && z >= box.minZ - pad && z <= box.maxZ + pad;
+}
+
+/** Liang–Barsky 2D segment vs AABB. */
+export function segmentHitsAabb(
+  ax: number,
+  az: number,
+  bx: number,
+  bz: number,
+  box: Aabb,
+  pad = 0,
+): boolean {
+  const minX = box.minX - pad;
+  const maxX = box.maxX + pad;
+  const minZ = box.minZ - pad;
+  const maxZ = box.maxZ + pad;
+  const dx = bx - ax;
+  const dz = bz - az;
+  let t0 = 0;
+  let t1 = 1;
+  const clip = (p: number, q: number): boolean => {
+    if (Math.abs(p) < 1e-8) return q >= 0;
+    const r = q / p;
+    if (p < 0) {
+      if (r > t1) return false;
+      if (r > t0) t0 = r;
+    } else {
+      if (r < t0) return false;
+      if (r < t1) t1 = r;
+    }
+    return true;
+  };
+  return clip(-dx, ax - minX) && clip(dx, maxX - ax) && clip(-dz, az - minZ) && clip(dz, maxZ - az);
+}
+
+export function desiredChase(car: ChasePose, occluders: Aabb[]): {
+  x: number;
+  y: number;
+  z: number;
+  dist: number;
+  height: number;
+} {
+  let dist = 13.2;
+  let height = 8.6;
+  const side = 1.65;
+  const hx = Math.sin(car.heading);
+  const hz = Math.cos(car.heading);
+  const sx = -hz;
+  const sz = hx;
+
+  const sample = () => ({
+    x: car.x - hx * dist + sx * side,
+    z: car.z - hz * dist + sz * side,
+    y: height + Math.abs(car.speed) * 0.03,
+  });
+
+  const blockedAt = (x: number, z: number): boolean => {
+    for (const box of occluders) {
+      if (segmentHitsAabb(car.x, car.z, x, z, box, 0.35) || pointInAabb(x, z, box, 0.2)) return true;
+    }
+    return false;
+  };
+
+  for (let i = 0; i < 6; i++) {
+    const p = sample();
+    if (!blockedAt(p.x, p.z)) break;
+    dist = Math.max(7.2, dist * 0.86);
+    height = Math.min(15.5, height + 1.4);
+  }
+
+  let p = sample();
+  for (let k = 0; k < 8; k++) {
+    if (!occluders.some((box) => pointInAabb(p.x, p.z, box, 0.15))) break;
+    p.x += (car.x - p.x) * 0.28;
+    p.z += (car.z - p.z) * 0.28;
+    p.y = Math.min(16, p.y + 0.85);
+  }
+
+  return { x: p.x, y: p.y, z: p.z, dist, height };
 }
 
 const look = new Vector3();
@@ -23,35 +107,26 @@ const desired = new Vector3();
 export function updateChaseCamera(
   camera: PerspectiveCamera,
   car: CarState,
-  walls: Aabb[],
+  occluders: Aabb[],
   dt: number,
 ) {
-  const back = 11;
-  let height = 7.2;
-  const hx = Math.sin(car.heading);
-  const hz = Math.cos(car.heading);
-  let dist = back;
-  for (const w of walls) {
-    const camX = car.x - hx * dist;
-    const camZ = car.z - hz * dist;
-    if (segmentHits(car.x, car.z, camX, camZ, w)) {
-      dist = Math.max(5.5, dist * 0.82);
-      height = 8.6;
-    }
-  }
-  desired.set(car.x - hx * dist, height + Math.abs(car.speed) * 0.04, car.z - hz * dist);
-  const k = 1 - Math.exp(-5.2 * dt);
+  const pose = desiredChase(car, occluders);
+  desired.set(pose.x, pose.y, pose.z);
+  const k = 1 - Math.exp(-7.2 * dt);
   camera.position.x = lerp(camera.position.x, desired.x, k);
   camera.position.y = lerp(camera.position.y, desired.y, k);
   camera.position.z = lerp(camera.position.z, desired.z, k);
-  look.set(car.x + hx * 6, 1.2, car.z + hz * 6);
+  const hx = Math.sin(car.heading);
+  const hz = Math.cos(car.heading);
+  look.set(car.x + hx * 5.6, 1.4, car.z + hz * 5.6);
   camera.lookAt(look);
 }
 
-function segmentHits(ax: number, az: number, bx: number, bz: number, box: Aabb): boolean {
-  const minX = Math.min(ax, bx);
-  const maxX = Math.max(ax, bx);
-  const minZ = Math.min(az, bz);
-  const maxZ = Math.max(az, bz);
-  return minX <= box.maxX && maxX >= box.minX && minZ <= box.maxZ && maxZ >= box.minZ;
+export function snapChaseCamera(camera: PerspectiveCamera, car: CarState, occluders: Aabb[]) {
+  const pose = desiredChase(car, occluders);
+  camera.position.set(pose.x, pose.y, pose.z);
+  const hx = Math.sin(car.heading);
+  const hz = Math.cos(car.heading);
+  look.set(car.x + hx * 5.6, 1.4, car.z + hz * 5.6);
+  camera.lookAt(look);
 }
