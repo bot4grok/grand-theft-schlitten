@@ -11,6 +11,7 @@ import { pickHouse } from "../../town/route";
 import type { CarState } from "../../vehicle/car";
 import { carCircles } from "../../vehicle/car";
 import type { JobContext, JobModule } from "../types";
+import { giftFlight, giftLanded, giftSpin } from "./arc";
 
 function inZone(x: number, z: number, house: House): boolean {
   const z0 = house.zone;
@@ -31,7 +32,10 @@ export function createDeliveryJob(scene: Scene, previousId: number | null): JobM
 
   const gift = new Mesh(new BoxGeometry(0.55, 0.45, 0.55), new MeshBasicMaterial({ color: 0xc0392b }));
   const ribbon = new Mesh(new BoxGeometry(0.58, 0.12, 0.12), new MeshBasicMaterial({ color: 0xf4e6c3 }));
-  gift.add(ribbon);
+  const ribbon2 = new Mesh(new BoxGeometry(0.12, 0.12, 0.58), new MeshBasicMaterial({ color: 0xf4e6c3 }));
+  const bow = new Mesh(new BoxGeometry(0.28, 0.18, 0.18), new MeshBasicMaterial({ color: 0xf4d27a }));
+  bow.position.y = 0.28;
+  gift.add(ribbon, ribbon2, bow);
   gift.visible = false;
   scene.add(gift);
 
@@ -44,8 +48,8 @@ export function createDeliveryJob(scene: Scene, previousId: number | null): JobM
       house = picked.house;
       length = picked.length;
       const z = house.zone;
-      zone.position.set((z.minX + z.maxX) / 2, 0.08, (z.minZ + z.maxZ) / 2);
-      zone.scale.set(z.maxX - z.minX, 0.12, z.maxZ - z.minZ);
+      zone.position.set((z.minX + z.maxX) / 2, 0.14, (z.minZ + z.maxZ) / 2);
+      zone.scale.set(z.maxX - z.minX, 0.22, z.maxZ - z.minZ);
       zone.visible = true;
       flying = null;
       done = false;
@@ -74,18 +78,15 @@ export function createDeliveryJob(scene: Scene, previousId: number | null): JobM
       }
       flying.t += dt / 0.65;
       const t = Math.min(1, flying.t);
-      const u = 1 - t;
-      gift.position.set(
-        u * flying.sx + t * flying.tx,
-        u * flying.sy + t * flying.ty + Math.sin(t * Math.PI) * 4.2,
-        u * flying.sz + t * flying.tz,
-      );
-      gift.rotation.y += dt * 6;
-      gift.rotation.x += dt * 3;
-      if (t >= 1) {
+      const pos = giftFlight(t, { x: flying.sx, y: flying.sy, z: flying.sz }, { x: flying.tx, y: flying.ty, z: flying.tz });
+      gift.position.set(pos.x, pos.y, pos.z);
+      const spin = giftSpin(t);
+      gift.rotation.set(spin.x, spin.y, spin.z);
+      if (giftLanded(t)) {
         done = true;
         gift.visible = false;
         zone.visible = false;
+        ctx.celebrate("gift", flying.tx, flying.ty, flying.tz);
         ctx.playSfx("ok");
         ctx.complete({ points: 0, timeBonus: 0, fast: false, pathLength: length });
       }
@@ -108,6 +109,12 @@ export function createDeliveryJob(scene: Scene, previousId: number | null): JobM
       zoneMat.dispose();
       gift.geometry.dispose();
       (gift.material as MeshBasicMaterial).dispose();
+      ribbon.geometry.dispose();
+      (ribbon.material as MeshBasicMaterial).dispose();
+      ribbon2.geometry.dispose();
+      (ribbon2.material as MeshBasicMaterial).dispose();
+      bow.geometry.dispose();
+      (bow.material as MeshBasicMaterial).dispose();
     },
   };
 }

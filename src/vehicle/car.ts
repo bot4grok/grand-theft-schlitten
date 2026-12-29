@@ -30,6 +30,7 @@ export type CarState = {
   bounce: number;
   bounceVel: number;
   wheel: number;
+  shake: number;
 };
 
 export function createCar(x: number, z: number, heading: number): CarState {
@@ -45,6 +46,7 @@ export function createCar(x: number, z: number, heading: number): CarState {
     bounce: 0,
     bounceVel: 0,
     wheel: 0,
+    shake: 0,
   };
 }
 
@@ -99,10 +101,11 @@ export function updateCar(car: CarState, dt: number, input: DriveInput, world: C
 
   const hit = resolveCar(car, CAR_RADIUS, CAR_AXLE, world);
   if (hit.hitWall) {
-    car.speed *= 0.55;
-    car.vx *= 0.55;
-    car.vz *= 0.55;
-    car.bounceVel = 1.8;
+    car.speed *= 0.72;
+    car.vx *= 0.72;
+    car.vz *= 0.72;
+    car.bounceVel = 2.4;
+    car.shake = Math.min(1, car.shake + 0.85);
   }
 
   const steerAmount = moving ? input.steer + Math.sign(car.queuedDeg) * 0.6 : 0;
@@ -111,6 +114,7 @@ export function updateCar(car: CarState, dt: number, input: DriveInput, world: C
   car.bounceVel *= Math.exp(-8 * dt);
   car.bounce += car.bounceVel * dt;
   car.wheel += car.speed * dt * 0.9;
+  car.shake *= Math.exp(-4.2 * dt);
 
   return hit;
 }

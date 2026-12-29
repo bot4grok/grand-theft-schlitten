@@ -36,7 +36,7 @@ describe("kinematic van", () => {
     expect(Math.abs(car.queuedDeg)).toBeLessThanOrEqual(180);
   });
 
-  it("slides along a house wall and loses speed", () => {
+  it("slides along a house wall, loses speed, and starts a crash wobble", () => {
     const car = createCar(0, 0, 0);
     for (let i = 0; i < 40; i++) updateCar(car, 1 / 60, drive({ throttle: 1 }), open);
     const speed = car.speed;
@@ -48,6 +48,11 @@ describe("kinematic van", () => {
     car.heading = 0;
     updateCar(car, 1 / 60, drive({ throttle: 1 }), world);
     expect(car.speed).toBeLessThan(speed);
+    expect(car.shake).toBeGreaterThan(0.5);
+    const shake = car.shake;
+    updateCar(car, 0.2, drive({}), open);
+    expect(car.shake).toBeLessThan(shake);
+    expect(car.shake).toBeGreaterThan(0);
   });
 
   it("cancels outstanding turns when the brake says so", () => {

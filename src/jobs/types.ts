@@ -9,6 +9,7 @@ export type JobContext = {
   complete(result: { points: number; timeBonus: number; fast: boolean; pathLength: number }): void;
   fail(): void;
   playSfx(name: SfxName): void;
+  celebrate(kind: "gift", x: number, y: number, z: number): void;
 };
 
 export type JobModule = {

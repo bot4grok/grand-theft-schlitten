@@ -15,7 +15,7 @@ export function createOverlay(root: HTMLElement, handlers: OverlayHandlers) {
       <p class="tagline">Ratter durch die Schneestadt, wirf Geschenke in leuchtende Zonen, und komm vor dem Countdown nach Hause.</p>
       <p class="high-score">Rekord <span data-highscore>0</span></p>
       <button class="btn" type="button" data-action="start">Losfahren</button>
-      <p class="hint">PC: WASD oder Pfeile · Handy: antippen zum Lenken, beide Seiten zum Bremsen</p>
+      <p class="hint">PC: WASD oder Pfeile · Handy: links/rechts antippen zum Lenken, beide Seiten zum Bremsen</p>
     </section>
     <div class="hud" data-hud>
       <div class="hud-card">
@@ -32,9 +32,14 @@ export function createOverlay(root: HTMLElement, handlers: OverlayHandlers) {
     <div class="toast" data-toast hidden></div>
     <div class="nav" data-nav hidden>
       <svg class="arrow" viewBox="0 0 64 64" aria-hidden="true">
-        <polygon points="32,6 52,50 32,40 12,50" />
+        <polygon points="32,4 54,54 32,42 10,54" stroke="#2a1a12" stroke-width="4" stroke-linejoin="round" />
       </svg>
       <span data-dist>0 m</span>
+    </div>
+    <div class="touch-hints" data-touch hidden>
+      <div class="touch-half left"><span>◀ Lenken</span></div>
+      <div class="touch-half right"><span>Lenken ▶</span></div>
+      <p class="touch-brake">beide Hälften = Bremse</p>
     </div>
     <section class="screen interactive" data-screen="paused">
       <article class="card">
@@ -72,18 +77,24 @@ export function createOverlay(root: HTMLElement, handlers: OverlayHandlers) {
   const resultScore = root.querySelector("[data-result-score]") as HTMLElement;
   const resultBest = root.querySelector("[data-result-best]") as HTMLElement;
   const resultRuns = root.querySelector("[data-result-runs]") as HTMLElement;
+  const touchEl = root.querySelector("[data-touch]") as HTMLElement;
 
   let lastTime = "";
   let lastScore = "";
-  let lastCombo = 0;
+  let lastCombo = -1;
   let toastTimer = 0;
+  let touchTimer = 0;
 
   function show(name: "title" | "paused" | "result" | "playing") {
     for (const screen of Object.values(screens)) screen.classList.remove("active");
     const playing = name === "playing";
     hud.classList.toggle("active", playing);
     nav.hidden = !playing;
-    comboEl.hidden = !playing;
+    if (!playing) {
+      comboEl.hidden = true;
+      touchEl.hidden = true;
+      window.clearTimeout(touchTimer);
+    }
     if (name !== "playing") screens[name].classList.add("active");
   }
 
@@ -97,8 +108,17 @@ export function createOverlay(root: HTMLElement, handlers: OverlayHandlers) {
       highEl.textContent = String(highScore);
       show("title");
     },
-    showPlaying() {
+    showPlaying(opts?: { touch?: boolean }) {
       show("playing");
+      if (opts?.touch) {
+        touchEl.hidden = false;
+        window.clearTimeout(touchTimer);
+        touchTimer = window.setTimeout(() => {
+          touchEl.hidden = true;
+        }, 4500);
+      } else {
+        touchEl.hidden = true;
+      }
     },
     showPaused() {
       show("paused");
@@ -124,13 +144,15 @@ export function createOverlay(root: HTMLElement, handlers: OverlayHandlers) {
       if (combo !== lastCombo) {
         comboEl.textContent = `×${combo}`;
         comboEl.classList.toggle("hot", combo > 1);
+        comboEl.hidden = combo <= 1;
         lastCombo = combo;
       }
     },
     setArrow(deg: number, meters: number, visible: boolean) {
       nav.hidden = !visible;
       if (!visible) return;
-      arrow.style.transform = `rotate(${deg}deg)`;
+      arrow.style.setProperty("--dir", `${deg}deg`);
+      arrow.classList.toggle("near", meters < 14);
       distEl.textContent = `${Math.max(0, Math.round(meters))} m`;
     },
     toast(text: string) {

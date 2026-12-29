@@ -17,13 +17,13 @@ export const TAP_DELAY = 0.08;
 
 export const CAR_RADIUS = 1.15;
 export const CAR_AXLE = 1.55;
-export const CAR_MAX_SPEED = 24;
+export const CAR_MAX_SPEED = 25;
 export const CAR_REVERSE_SPEED = 11;
-export const CAR_ACCEL = 30;
-export const CAR_BRAKE = 48;
+export const CAR_ACCEL = 34;
+export const CAR_BRAKE = 52;
 export const CAR_COAST = 9;
-export const CAR_STEER = 2.35;
-export const CAR_SLIP = 11;
+export const CAR_STEER = 2.55;
+export const CAR_SLIP = 13;
 
 export const FOG_COLOR = 0x6d82a0;
 export const FOG_NEAR = 48;
