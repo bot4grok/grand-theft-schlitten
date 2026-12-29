@@ -59,7 +59,7 @@ export function createPerformance(renderer: WebGLRenderer) {
     navigator.userAgent,
     window.matchMedia("(pointer: coarse)").matches,
   );
-  const frameMs = 1000 / (isMobile ? MOBILE_FPS : DESKTOP_FPS);
+    const frameMs = 1000 / DESKTOP_FPS;
   let hidden = document.hidden;
   let looping = false;
   let raf = 0;

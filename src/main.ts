@@ -1,39 +1,45 @@
-import { Color, DirectionalLight, Fog, HemisphereLight, Scene } from "three";
 import { parseSeedParam } from "./core/random";
 import { createShell } from "./core/shell";
-import { applyAspect, createChaseCamera, FOG_FAR, FOG_NEAR } from "./render/chase-camera";
+import { attachInput, createInput } from "./input/input";
+import { createChaseCamera } from "./render/chase-camera";
 import { createPerformance } from "./render/performance";
-import { createRenderer, FOG_COLOR } from "./render/renderer";
-import { addPlaceholderTown } from "./town/build-meshes";
+import { createComposer, createRenderer } from "./render/renderer";
+import { createOverlay } from "./ui/overlay";
+import { Scene } from "three";
 
 const canvas = document.querySelector("#game") as HTMLCanvasElement;
+const overlayRoot = document.querySelector("#overlay") as HTMLElement;
 const debugOn = new URLSearchParams(location.search).has("debug");
 const seed = parseSeedParam(location.search);
 
 const renderer = createRenderer(canvas);
 const scene = new Scene();
-scene.background = new Color(FOG_COLOR);
-scene.fog = new Fog(FOG_COLOR, FOG_NEAR, FOG_FAR);
-
-const hemi = new HemisphereLight(0xdde8f5, 0x8a9aaa, 1.05);
-scene.add(hemi);
-const sun = new DirectionalLight(0xfff1d6, 0.55);
-sun.position.set(40, 80, 20);
-sun.castShadow = false;
-scene.add(sun);
-
-addPlaceholderTown(scene);
 const camera = createChaseCamera();
+const composer = createComposer(renderer, scene, camera);
 const perf = createPerformance(renderer);
+const input = createInput();
+attachInput(canvas, input);
 
 let onRendered: (() => void) | undefined;
 let paintDebug: (() => void) | undefined;
 
-const shell = createShell({
+let shell: ReturnType<typeof createShell>;
+const overlay = createOverlay(overlayRoot, {
+  onStart: () => shell.start(),
+  onPause: () => shell.pause(),
+  onResume: () => shell.resume(),
+  onRestart: () => shell.restart(),
+});
+
+shell = createShell({
   renderer,
   scene,
   camera,
+  overlay,
   perf,
+  input,
+  composer,
+  seed,
   onRendered: () => onRendered?.(),
 });
 
@@ -41,7 +47,8 @@ function layout() {
   const w = canvas.clientWidth;
   const h = canvas.clientHeight;
   perf.applySize(w, h);
-  applyAspect(camera, w, h);
+  composer.setSize(w, h);
+  shell.layout(w, h);
   shell.requestRender();
   paintDebug?.();
 }
@@ -53,10 +60,13 @@ layout();
 shell.boot();
 
 if (debugOn) {
+  window.__GTS_END__ = () => shell.endRound();
   void import("./ui/debug").then(({ mountDebugOverlay }) => {
     const debug = mountDebugOverlay(renderer, () => perf.getDpr(), () => ({
       hidden: perf.isHidden(),
-      seed,
+      seed: shell.getSeed(),
+      calls: composer.sceneStats.calls,
+      triangles: composer.sceneStats.triangles,
     }));
     onRendered = () => debug.onRendered();
     paintDebug = () => debug.paint();

@@ -14,4 +14,5 @@ type GtsStats = {
 
 interface Window {
   __GTS_STATS__?: GtsStats;
+  __GTS_END__?: () => void;
 }
