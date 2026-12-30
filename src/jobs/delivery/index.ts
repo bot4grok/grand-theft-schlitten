@@ -35,29 +35,29 @@ export function createDeliveryJob(scene: Scene, previousId: number | null): JobM
   scene.add(zone);
 
   const coreMat = new MeshBasicMaterial({
-    color: 0xfff6c8,
-    transparent: true,
-    opacity: 0.92,
-    fog: false,
-    depthWrite: false,
-  });
-  const haloMat = new MeshBasicMaterial({
-    color: 0xffd24a,
-    transparent: true,
-    opacity: 0.42,
-    fog: false,
-    depthWrite: false,
-  });
-  const capMat = new MeshBasicMaterial({
-    color: 0xfff8de,
+    color: 0xffc43a,
     transparent: true,
     opacity: 0.95,
     fog: false,
     depthWrite: false,
   });
-  const core = new Mesh(new CylinderGeometry(0.22, 0.42, PILLAR_HEIGHT, 10), coreMat);
-  const halo = new Mesh(new CylinderGeometry(0.85, 1.35, PILLAR_HEIGHT, 10), haloMat);
-  const cap = new Mesh(new SphereGeometry(0.85, 12, 10), capMat);
+  const haloMat = new MeshBasicMaterial({
+    color: 0xff8c0a,
+    transparent: true,
+    opacity: 0.5,
+    fog: false,
+    depthWrite: false,
+  });
+  const capMat = new MeshBasicMaterial({
+    color: 0xffd24a,
+    transparent: true,
+    opacity: 0.95,
+    fog: false,
+    depthWrite: false,
+  });
+  const core = new Mesh(new CylinderGeometry(0.48, 0.82, PILLAR_HEIGHT, 12), coreMat);
+  const halo = new Mesh(new CylinderGeometry(1.45, 2.15, PILLAR_HEIGHT, 12), haloMat);
+  const cap = new Mesh(new SphereGeometry(1.15, 12, 10), capMat);
   core.visible = false;
   halo.visible = false;
   cap.visible = false;

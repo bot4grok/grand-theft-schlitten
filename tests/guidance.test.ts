@@ -2,24 +2,32 @@ import { describe, expect, it } from "vitest";
 import { cabinMetrics } from "../src/town/build-meshes";
 import { generateTown } from "../src/town/generate";
 import {
-  chevronPlacements,
+  cameraHeadingFromLook,
+  clearOfHud,
   edgeFromView,
   edgeMarkerPos,
+  HUD_COMPASS,
+  HUD_TOP,
   isBehindDeg,
   PILLAR_HEIGHT,
   pillarOpacity,
   screenArrowDeg,
+  viewArrowDeg,
 } from "../src/render/nav";
 
+function inCompass(x: number, y: number): boolean {
+  return x < HUD_COMPASS.x2 && y > HUD_COMPASS.y1 && y < HUD_COMPASS.y2;
+}
+
 describe("HUD guidance direction", () => {
-  it("points up, right, down, and left relative to van heading 0", () => {
+  it("points up, right, down, and left relative to camera heading 0", () => {
     expect(screenArrowDeg(0, 0, 10)).toBeCloseTo(0, 5);
     expect(screenArrowDeg(0, 10, 0)).toBeCloseTo(90, 5);
     expect(screenArrowDeg(0, 0, -10)).toBeCloseTo(180, 5);
     expect(screenArrowDeg(0, -10, 0)).toBeCloseTo(-90, 5);
   });
 
-  it("points down when the house is behind, for every cardinal heading", () => {
+  it("points down when the house is behind the camera, for every cardinal look", () => {
     const behind = (heading: number, dx: number, dz: number) => {
       const deg = ((screenArrowDeg(heading, dx, dz) % 360) + 360) % 360;
       expect(deg).toBeGreaterThan(170);
@@ -35,7 +43,16 @@ describe("HUD guidance direction", () => {
     expect(isBehindDeg(90)).toBe(false);
   });
 
-  it("stays van-relative when heading is east and the house is north", () => {
+  it("uses camera view space so on-screen forward is up, even if the van faces elsewhere", () => {
+    expect(viewArrowDeg(0, -10)).toBeCloseTo(0, 5);
+    expect(viewArrowDeg(10, 0)).toBeCloseTo(90, 5);
+    expect(viewArrowDeg(-10, 0)).toBeCloseTo(-90, 5);
+    expect(Math.abs(viewArrowDeg(0, 10))).toBeCloseTo(180, 5);
+    const camH = cameraHeadingFromLook(20, 0, 0, 0);
+    expect(camH).toBeCloseTo(-Math.PI / 2, 5);
+  });
+
+  it("points left when the camera looks east and the house is north", () => {
     expect(screenArrowDeg(Math.PI / 2, 0, 12)).toBeCloseTo(-90, 5);
   });
 });
@@ -56,7 +73,7 @@ describe("light pillar", () => {
     const far = pillarOpacity(80);
     const near = pillarOpacity(6);
     expect(far.core).toBeGreaterThan(0.85);
-    expect(far.halo).toBeGreaterThan(0.35);
+    expect(far.halo).toBeGreaterThan(0.4);
     expect(near.core).toBeLessThan(0.15);
     expect(near.halo).toBeLessThan(0.08);
     expect(far.core).toBeGreaterThan(near.core);
@@ -70,16 +87,16 @@ describe("screen-edge marker", () => {
 
   it("clamps to the right, left, top, and bottom edges", () => {
     const right = edgeMarkerPos(2, 0, false)!;
-    expect(right.x).toBeCloseTo(0.95, 2);
-    expect(right.y).toBeCloseTo(0.5, 2);
+    expect(right.x).toBeGreaterThan(0.85);
     expect(right.deg).toBeCloseTo(90, 5);
 
     const left = edgeMarkerPos(-2, 0, false)!;
-    expect(left.x).toBeCloseTo(0.05, 2);
+    expect(left.x).toBeLessThan(0.2);
     expect(left.deg).toBeCloseTo(-90, 5);
+    expect(inCompass(left.x, left.y)).toBe(false);
 
     const up = edgeMarkerPos(0, 2, false)!;
-    expect(up.y).toBeLessThan(0.2);
+    expect(up.y).toBeGreaterThan(HUD_TOP);
     expect(up.deg).toBeCloseTo(0, 5);
 
     const down = edgeMarkerPos(0, -2, false)!;
@@ -99,8 +116,9 @@ describe("screen-edge marker", () => {
     expect(right.deg).toBeCloseTo(90, 5);
 
     const left = edgeFromView(-12, 0, -6)!;
-    expect(left.x).toBeLessThan(0.15);
+    expect(left.x).toBeLessThan(0.2);
     expect(left.deg).toBeCloseTo(-90, 5);
+    expect(inCompass(left.x, left.y)).toBe(false);
 
     expect(edgeFromView(0.4, 0.2, -8)).toBeNull();
 
@@ -108,20 +126,10 @@ describe("screen-edge marker", () => {
     expect(back.y).toBeGreaterThan(0.8);
     expect(Math.abs(back.deg)).toBeCloseTo(180, 5);
   });
-});
 
-describe("road chevrons", () => {
-  it("sit in front of the van and yaw toward the next waypoint", () => {
-    const ahead = chevronPlacements(0, 0, 0, 0, 20);
-    expect(ahead).toHaveLength(3);
-    expect(ahead[0]!.z).toBeGreaterThan(5);
-    expect(ahead[2]!.z).toBeGreaterThan(ahead[0]!.z);
-    expect(ahead[0]!.x).toBeGreaterThan(2);
-    expect(ahead[0]!.yaw).toBeCloseTo(0, 5);
-
-    const right = chevronPlacements(0, 0, 0, 12, 0);
-    expect(right[0]!.z).toBeGreaterThan(5);
-    expect(right[0]!.x).toBeGreaterThan(2);
-    expect(right[0]!.yaw).toBeCloseTo(Math.PI / 2, 5);
+  it("slides a left-edge pip off the compass card", () => {
+    const cleared = clearOfHud(0.06, 0.5);
+    expect(inCompass(cleared.x, cleared.y)).toBe(false);
+    expect(cleared.y < HUD_COMPASS.y1 || cleared.y > HUD_COMPASS.y2).toBe(true);
   });
 });

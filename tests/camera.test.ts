@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { desiredChase, pointInAabb, segmentHitsAabb } from "../src/render/chase-camera";
-import { cameraHeadingFromLook, screenArrowDeg } from "../src/render/nav";
+import { cameraHeadingFromLook, screenArrowDeg, viewArrowDeg } from "../src/render/nav";
 
 describe("chase camera occlusion", () => {
   it("sits on the heading line, raised, with no sideways offset", () => {
@@ -56,6 +56,10 @@ describe("HUD arrow", () => {
     const flipped = ((screenArrowDeg(Math.PI, 0, 10) % 360) + 360) % 360;
     expect(flipped).toBeGreaterThan(170);
     expect(flipped).toBeLessThan(190);
+    const camH = cameraHeadingFromLook(0, 8, 0, 0);
+    expect(Math.abs(screenArrowDeg(camH, 0, 10))).toBeCloseTo(180, 5);
+    expect(Math.abs(viewArrowDeg(0, 12))).toBeCloseTo(180, 5);
+    expect(viewArrowDeg(0, -12)).toBeCloseTo(0, 5);
   });
 
   it("derives camera heading from look-at", () => {

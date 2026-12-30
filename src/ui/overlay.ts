@@ -32,9 +32,11 @@ export function createOverlay(root: HTMLElement, handlers: OverlayHandlers) {
     <div class="toast" data-toast hidden></div>
     <div class="nav" data-nav hidden>
       <div class="nav-compass">
-        <svg class="arrow" viewBox="0 0 64 64" aria-hidden="true">
-          <polygon points="32,2 58,58 32,44 6,58" stroke="#1a1020" stroke-width="4" stroke-linejoin="round" />
-        </svg>
+        <div class="arrow-slot">
+          <svg class="arrow" viewBox="0 0 64 64" aria-hidden="true">
+            <polygon points="32,2 58,58 32,44 6,58" stroke="#1a1020" stroke-width="4" stroke-linejoin="round" />
+          </svg>
+        </div>
         <span class="nav-label">Ziel</span>
         <span data-dist>0 m</span>
       </div>
