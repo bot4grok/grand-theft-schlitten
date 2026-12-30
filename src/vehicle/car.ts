@@ -33,6 +33,7 @@ export type CarState = {
   bounceVel: number;
   wheel: number;
   shake: number;
+  turnRate: number;
 };
 
 export function createCar(x: number, z: number, heading: number): CarState {
@@ -50,6 +51,7 @@ export function createCar(x: number, z: number, heading: number): CarState {
     bounceVel: 0,
     wheel: 0,
     shake: 0,
+    turnRate: 0,
   };
 }
 
@@ -86,9 +88,16 @@ export function updateCar(car: CarState, dt: number, input: DriveInput, world: C
   if (moving) {
     const steerSign = car.speed < 0 ? -1 : 1;
     car.heading = wrapAngle(car.heading - car.steer * CAR_STEER * steerSign * dt);
-    if (car.queuedDeg !== 0) {
-      const maxDeg = (IMPULSE_DEG / IMPULSE_TIME) * dt;
-      const step = clamp(car.queuedDeg, -maxDeg, maxDeg);
+    const maxRate = IMPULSE_DEG / IMPULSE_TIME;
+    const targetRate =
+      car.queuedDeg === 0 ? 0 : Math.sign(car.queuedDeg) * Math.min(Math.abs(car.queuedDeg) / 0.22, maxRate);
+    car.turnRate += (targetRate - car.turnRate) * (1 - Math.exp(-9 * dt));
+    let step = car.turnRate * dt;
+    if (Math.abs(step) > Math.abs(car.queuedDeg) || car.queuedDeg === 0) {
+      step = car.queuedDeg;
+      car.turnRate = 0;
+    }
+    if (step !== 0) {
       car.heading = wrapAngle(car.heading + (step * Math.PI) / 180);
       car.queuedDeg -= step;
     }

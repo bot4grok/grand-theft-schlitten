@@ -26,7 +26,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFSoftShadowMap;
   renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.98;
+  renderer.toneMappingExposure = 1.16;
   return renderer;
 }
 
@@ -43,7 +43,7 @@ export function createComposer(renderer: WebGLRenderer, scene: Scene, camera: Pe
     gl.info.autoReset = false;
   }) as typeof scenePass.render;
   composer.addPass(scenePass);
-  const bloom = new UnrealBloomPass(new Vector2(1, 1), 0.26, 0.4, 0.82);
+  const bloom = new UnrealBloomPass(new Vector2(1, 1), 0.34, 0.42, 0.72);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
   return Object.assign(composer, { sceneStats });

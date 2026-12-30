@@ -7,11 +7,11 @@ Spielen: https://bot4grok.github.io/grand-theft-schlitten/
 ## Steuern
 
 - **PC:** WASD oder Pfeiltasten. Vorwärts, rückwärts, links und rechts lenken.
-- **Handy:** Automatisch Gas. Kurzes Antippen der linken oder rechten Hälfte lenkt um 16° (sanft über 0,5 s). Beide Hälften gleichzeitig bremsen.
+- **Handy:** Automatisch Gas. Kurzes Antippen der linken oder rechten Hälfte lenkt um 30° (sanft über 0,35 s). Drei Tipps ergeben eine 90°-Kurve. Beide Hälften gleichzeitig bremsen.
 
 ## Credits
 
-Winter-Look angelehnt an [Kenney](https://kenney.nl) Holiday Kit (CC0). Alle In-Game-Meshes sind eigenes Low-Poly, zusammengeführt — keine bezahlten Assets.
+Van, Häuser, verschneite Bäume, der geschmückte Baum, Schneemänner und Geschenke stammen aus [Kenney](https://kenney.nl) Car Kit, City Kit Suburban und Holiday Kit (CC0). Schneedecken, Straßen und FX sind eigenes Low-Poly.
 
 ## Entwickeln
 

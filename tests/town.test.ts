@@ -74,6 +74,12 @@ describe("town generator", () => {
     }
   });
 
+  it("puts the decorated-tree plaza on the first street the player drives", () => {
+    const town = generateTown(42);
+    expect(Math.abs(town.plaza.x - town.spawn.x)).toBeLessThan(STREET_WIDTH + 6);
+    expect(Math.abs(town.plaza.z - town.spawn.z)).toBeLessThan(BLOCK_SIZE + STREET_WIDTH);
+  });
+
   it("keeps a driveable sample of every delivery zone off the solid walls", () => {
     for (const seed of [1, 7, 42, 99, 20261229]) {
       const town = generateTown(seed);

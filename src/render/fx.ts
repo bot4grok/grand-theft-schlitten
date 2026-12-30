@@ -132,8 +132,8 @@ export function createFx(scene: Scene, chimneys: { x: number; y: number; z: numb
   puffMesh.instanceMatrix.setUsage(DynamicDrawUsage);
   scene.add(puffMesh);
 
-  const chunkMat = new MeshLambertMaterial({ color: 0xf4f8fd });
-  const chunkMesh = new InstancedMesh(new SphereGeometry(0.55, 6, 5), chunkMat, PARTICLE_POOL);
+  const chunkMat = new MeshLambertMaterial({ color: 0xe07030 });
+  const chunkMesh = new InstancedMesh(new SphereGeometry(0.72, 6, 5), chunkMat, PARTICLE_POOL);
   chunkMesh.instanceMatrix.setUsage(DynamicDrawUsage);
   chunkMesh.castShadow = true;
   scene.add(chunkMesh);
@@ -142,10 +142,10 @@ export function createFx(scene: Scene, chimneys: { x: number; y: number; z: numb
     new PlaneGeometry(0.95, 0.95),
     new MeshBasicMaterial({
       map: smokeTex,
-      color: 0xb8c2ce,
+      color: 0xd8e4f0,
       transparent: true,
       depthWrite: false,
-      opacity: 0.55,
+      opacity: 0.42,
     }),
     EXHAUST,
   );
@@ -202,9 +202,9 @@ export function createFx(scene: Scene, chimneys: { x: number; y: number; z: numb
     burstPuff(x: number, y: number, z: number) {
       for (const bit of burstOffsets(8)) spawn("puff", x, y, z, bit);
     },
-    shatterSnowman(x: number, z: number) {
-      for (const bit of shatterOffsets(6)) spawn("chunk", x, 1.1, z, bit);
-      for (const bit of burstOffsets(8)) spawn("puff", x, 0.8, z, bit);
+    shatterSnowman(x: number, z: number, heading = 0) {
+      for (const bit of shatterOffsets(8, heading)) spawn("chunk", x, 1.35, z, bit);
+      for (const bit of burstOffsets(8)) spawn("puff", x, 1.1, z, bit);
     },
     doorGlow(x: number, y: number, z: number) {
       glowLife = 1;
@@ -298,9 +298,13 @@ export function createFx(scene: Scene, chimneys: { x: number; y: number; z: numb
           const off = exhaustOffset(car.heading, slot.side);
           const t = slot.t;
           dummy.compose(
-            p.set(car.x + off.x + off.x * t * 0.2, off.y + t * 1.35, car.z + off.z + off.z * t * 0.2),
+            p.set(
+              car.x + off.x - Math.sin(car.heading) * t * 2.1,
+              off.y + t * 1.9,
+              car.z + off.z - Math.cos(car.heading) * t * 2.1,
+            ),
             billboard,
-            s.set(0.55 + t * 1.15, 0.55 + t * 1.15, 0.55 + t * 1.15),
+            s.set(0.32 + t * 1.45, 0.32 + t * 1.45, 0.32 + t * 1.45),
           );
           exhaustMesh.setMatrixAt(i, dummy);
         }

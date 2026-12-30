@@ -1,6 +1,7 @@
 import { parseSeedParam } from "./core/random";
 import { createShell } from "./core/shell";
 import { attachInput, createInput } from "./input/input";
+import { loadKenney, type KenneyKit } from "./assets/kenney";
 import { createChaseCamera } from "./render/chase-camera";
 import { createPerformance } from "./render/performance";
 import { createComposer, createRenderer } from "./render/renderer";
@@ -24,28 +25,17 @@ attachInput(canvas, input);
 
 let onRendered: (() => void) | undefined;
 let paintDebug: (() => void) | undefined;
+let shell: ReturnType<typeof createShell> | undefined;
 
-let shell: ReturnType<typeof createShell>;
 const overlay = createOverlay(overlayRoot, {
-  onStart: () => shell.start(),
-  onPause: () => shell.pause(),
-  onResume: () => shell.resume(),
-  onRestart: () => shell.restart(),
-});
-
-shell = createShell({
-  renderer,
-  scene,
-  camera,
-  overlay,
-  perf,
-  input,
-  composer,
-  seed,
-  onRendered: () => onRendered?.(),
+  onStart: () => shell?.start(),
+  onPause: () => shell?.pause(),
+  onResume: () => shell?.resume(),
+  onRestart: () => shell?.restart(),
 });
 
 function layout() {
+  if (!shell) return;
   const w = canvas.clientWidth;
   const h = canvas.clientHeight;
   perf.applySize(w, h);
@@ -55,53 +45,80 @@ function layout() {
   paintDebug?.();
 }
 
-window.addEventListener("resize", layout);
-window.visualViewport?.addEventListener("resize", layout);
+function wireQaAndDebug(game: NonNullable<typeof shell>) {
+  if (qaOn) {
+    window.__GTS_QA__ = {
+      start() {
+        game.start();
+        perf.stopLoop();
+      },
+      keys(codes: string[]) {
+        input.blur();
+        for (const code of codes) input.keyDown(code);
+      },
+      step(n: number) {
+        game.qaStep(n);
+      },
+      pose(x: number, z: number, heading: number, speed: number) {
+        game.qaPose(x, z, heading, speed);
+      },
+      car() {
+        return game.getCar();
+      },
+      town() {
+        return game.getTown();
+      },
+      jobHouse() {
+        const id = game.getJob()?.houseId() ?? null;
+        if (id === null) return null;
+        return game.getTown()?.houses.find((h) => h.id === id) ?? null;
+      },
+    };
+  }
 
-layout();
-shell.boot();
-
-if (qaOn) {
-  window.__GTS_QA__ = {
-    start() {
-      shell.start();
-      perf.stopLoop();
-    },
-    keys(codes: string[]) {
-      input.blur();
-      for (const code of codes) input.keyDown(code);
-    },
-    step(n: number) {
-      shell.qaStep(n);
-    },
-    pose(x: number, z: number, heading: number, speed: number) {
-      shell.qaPose(x, z, heading, speed);
-    },
-    car() {
-      return shell.getCar();
-    },
-    town() {
-      return shell.getTown();
-    },
-    jobHouse() {
-      const id = shell.getJob()?.houseId() ?? null;
-      if (id === null) return null;
-      return shell.getTown()?.houses.find((h) => h.id === id) ?? null;
-    },
-  };
+  if (debugOn) {
+    window.__GTS_END__ = () => game.endRound();
+    void import("./ui/debug").then(({ mountDebugOverlay }) => {
+      const debug = mountDebugOverlay(renderer, () => perf.getDpr(), () => ({
+        hidden: perf.isHidden(),
+        seed: game.getSeed(),
+        calls: composer.sceneStats.calls,
+        triangles: composer.sceneStats.triangles,
+      }));
+      onRendered = () => debug.onRendered();
+      paintDebug = () => debug.paint();
+      debug.paint();
+    });
+  }
 }
 
-if (debugOn) {
-  window.__GTS_END__ = () => shell.endRound();
-  void import("./ui/debug").then(({ mountDebugOverlay }) => {
-    const debug = mountDebugOverlay(renderer, () => perf.getDpr(), () => ({
-      hidden: perf.isHidden(),
-      seed: shell.getSeed(),
-      calls: composer.sceneStats.calls,
-      triangles: composer.sceneStats.triangles,
-    }));
-    onRendered = () => debug.onRendered();
-    paintDebug = () => debug.paint();
-    debug.paint();
+async function boot() {
+  let kit: KenneyKit | undefined;
+  try {
+    kit = await loadKenney();
+  } catch (err) {
+    console.warn("Kenney kit missing, using procedural meshes", err);
+  }
+
+  shell = createShell({
+    renderer,
+    scene,
+    camera,
+    overlay,
+    perf,
+    input,
+    composer,
+    seed,
+    kit,
+    onRendered: () => onRendered?.(),
   });
+
+  window.addEventListener("resize", layout);
+  window.visualViewport?.addEventListener("resize", layout);
+
+  layout();
+  shell.boot();
+  wireQaAndDebug(shell);
 }
+
+void boot();

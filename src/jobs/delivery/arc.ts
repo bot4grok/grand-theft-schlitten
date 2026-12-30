@@ -2,7 +2,7 @@ export type Vec3 = { x: number; y: number; z: number };
 
 export function giftFlight(t: number, from: Vec3, to: Vec3): Vec3 {
   const u = 1 - t;
-  const lift = Math.sin(t * Math.PI) * 3.5;
+  const lift = Math.sin(t * Math.PI) * 2.5;
   return {
     x: u * from.x + t * to.x,
     y: u * from.y + t * to.y + lift,

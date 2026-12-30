@@ -1,5 +1,6 @@
 import type { PerspectiveCamera, Scene, WebGLRenderer } from "three";
 import { Color, DirectionalLight, Fog, HemisphereLight } from "three";
+import type { KenneyKit } from "../assets/kenney";
 import { createSfx } from "../audio/sfx";
 import { createInput, type DriveInput } from "../input/input";
 import { createJob } from "../jobs/registry";
@@ -55,6 +56,7 @@ export function createShell(opts: {
   input: ReturnType<typeof createInput>;
   composer?: Composer;
   seed?: number | null;
+  kit?: KenneyKit;
   onRendered?: () => void;
 }) {
   const { renderer, scene, camera, overlay, perf, input } = opts;
@@ -78,10 +80,10 @@ export function createShell(opts: {
 
   scene.background = new Color(FOG_COLOR);
   scene.fog = new Fog(FOG_COLOR, FOG_NEAR, FOG_FAR);
-  const hemi = new HemisphereLight(0xdce8f6, 0x5a4638, 0.92);
+  const hemi = new HemisphereLight(0xc8d6ff, 0x4a3020, 0.98);
   scene.add(hemi);
-  const sun = new DirectionalLight(0xffefd0, 1.22);
-  sun.position.set(48, 70, 28);
+  const sun = new DirectionalLight(0xffc090, 1.38);
+  sun.position.set(32, 26, 18);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.camera.near = 10;
@@ -140,7 +142,7 @@ export function createShell(opts: {
     disposeRound();
     rng = createRng(opts.seed ?? 20261229);
     town = generateTown(rng.seed);
-    view = addTownView(scene, town);
+    view = addTownView(scene, town, opts.kit);
     fx = createFx(scene, view.chimneys);
     overlay.showTitle(loadHighScore());
     titleAngle = 0;
@@ -151,10 +153,10 @@ export function createShell(opts: {
     disposeRound();
     rng = createRng(opts.seed ?? freshSeed());
     town = generateTown(rng.seed);
-    view = addTownView(scene, town);
+    view = addTownView(scene, town, opts.kit);
     fx = createFx(scene, view.chimneys);
     car = createCar(town.spawn.x, town.spawn.z, town.spawn.heading);
-    carView = createCarView(scene);
+    carView = createCarView(scene, opts.kit);
     carView.sync(car);
     snapChaseCamera(camera, car, town.walls);
     score = createScoreState();
@@ -200,7 +202,7 @@ export function createShell(opts: {
         overlay.toast(ob.kind === "snowman" ? `−${penalty}s Schneemann` : `−${penalty}s Zaun`);
         const x = (ob.aabb.minX + ob.aabb.maxX) / 2;
         const z = (ob.aabb.minZ + ob.aabb.maxZ) / 2;
-        if (ob.kind === "snowman") fx?.shatterSnowman(x, z);
+        if (ob.kind === "snowman") fx?.shatterSnowman(x, z, car.heading);
         const yaw = ob.aabb.maxZ - ob.aabb.minZ > ob.aabb.maxX - ob.aabb.minX ? 0 : Math.PI / 2;
         tips.push({ id: ob.id, x, z, yaw, t: 0 });
       }

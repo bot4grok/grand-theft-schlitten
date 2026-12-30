@@ -3,6 +3,7 @@ import {
   Color,
   Mesh,
   MeshBasicMaterial,
+  MeshLambertMaterial,
   Scene,
 } from "three";
 import type { Rng } from "../../core/random";
@@ -34,7 +35,10 @@ export function createDeliveryJob(scene: Scene, previousId: number | null): JobM
   beacon.visible = false;
   scene.add(beacon);
 
-  const gift = new Mesh(new BoxGeometry(1.55, 1.2, 1.55), new MeshBasicMaterial({ color: 0xff2d4a }));
+  const gift = new Mesh(
+    new BoxGeometry(1.2, 0.95, 1.2),
+    new MeshLambertMaterial({ color: 0xff2d4a, emissive: new Color(0x5a0808) }),
+  );
   const ribbon = new Mesh(new BoxGeometry(1.65, 0.28, 0.28), new MeshBasicMaterial({ color: 0xfff36a }));
   const ribbon2 = new Mesh(new BoxGeometry(0.28, 0.28, 1.65), new MeshBasicMaterial({ color: 0xfff36a }));
   const bow = new Mesh(new BoxGeometry(0.7, 0.45, 0.45), new MeshBasicMaterial({ color: 0xffe566 }));
@@ -122,7 +126,7 @@ export function createDeliveryJob(scene: Scene, previousId: number | null): JobM
       beacon.geometry.dispose();
       beaconMat.dispose();
       gift.geometry.dispose();
-      (gift.material as MeshBasicMaterial).dispose();
+      (gift.material as MeshLambertMaterial).dispose();
       ribbon.geometry.dispose();
       (ribbon.material as MeshBasicMaterial).dispose();
       ribbon2.geometry.dispose();

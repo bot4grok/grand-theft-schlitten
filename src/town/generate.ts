@@ -34,6 +34,7 @@ export type Town = {
   obstacles: Obstacle[];
   nodes: StreetNode[];
   spawn: { x: number; z: number; heading: number };
+  plaza: { x: number; z: number };
 };
 
 export const HOUSE_COLORS = [0xb23b3b, 0xc9d4e0, 0xd4c4a8, 0x3f6b4e, 0x6a4c8a] as const;
@@ -168,6 +169,7 @@ export function generateTown(seed: number): Town {
   }
 
   const south = intersectionPos(Math.floor(GRID_SIZE / 2), GRID_SIZE);
+  const firstBlock = blockOrigin(1, GRID_SIZE - 1);
   return {
     seed,
     houses,
@@ -175,6 +177,7 @@ export function generateTown(seed: number): Town {
     obstacles,
     nodes,
     spawn: { x: south.x, z: south.z + 2, heading: Math.PI },
+    plaza: { x: firstBlock.x + BLOCK_SIZE - 2.8, z: firstBlock.z + BLOCK_SIZE / 2 },
   };
 }
 

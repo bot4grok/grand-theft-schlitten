@@ -3,6 +3,14 @@ import { desiredChase, pointInAabb, segmentHitsAabb } from "../src/render/chase-
 import { cameraHeadingFromLook, screenArrowDeg } from "../src/render/nav";
 
 describe("chase camera occlusion", () => {
+  it("sits on the heading line, raised, with no sideways offset", () => {
+    const pose = desiredChase({ x: 0, z: 0, heading: 0, speed: 0 }, []);
+    expect(pose.x).toBeCloseTo(0, 5);
+    expect(pose.z).toBeCloseTo(-14.2, 5);
+    expect(pose.height).toBeCloseTo(6.5, 5);
+    expect(pose.y).toBeGreaterThan(6);
+  });
+
   it("uses a real segment test, not the AABB of the whole camera-to-car box", () => {
     const house = { minX: 4, maxX: 10, minZ: -2, maxZ: 2 };
     expect(segmentHitsAabb(0, 0, 0, 12, house)).toBe(false);
