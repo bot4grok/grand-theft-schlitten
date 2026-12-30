@@ -15,7 +15,7 @@ export function createOverlay(root: HTMLElement, handlers: OverlayHandlers) {
       <p class="tagline">Ratter durch die Schneestadt, wirf Geschenke in leuchtende Zonen, und komm vor dem Countdown nach Hause.</p>
       <p class="high-score">Rekord <span data-highscore>0</span></p>
       <button class="btn" type="button" data-action="start">Losfahren</button>
-      <p class="hint">PC: WASD oder Pfeile · Handy: links/rechts antippen zum Lenken, beide Seiten zum Bremsen</p>
+      <p class="hint">PC: WASD oder Pfeile · Handy: kurz links/rechts tippen zum Korrigieren, beide Seiten zum Bremsen</p>
     </section>
     <div class="hud" data-hud>
       <div class="hud-card">

@@ -9,7 +9,7 @@ import { createFx } from "../render/fx";
 import type { createPerformance } from "../render/performance";
 import { FOG_COLOR } from "../render/renderer";
 import { loadHighScore, saveHighScore } from "../save/highscore";
-import { addTownView, setInstanceHidden, setInstanceTipped, type TownView } from "../town/build-meshes";
+import { addTownView, setInstanceTipped, type TownView } from "../town/build-meshes";
 import { cameraHeadingFromLook, screenArrowDeg } from "../render/nav";
 import { asWorld, generateTown, type Town } from "../town/generate";
 import { houseNode, nearestNode, nextWaypoint, shortestPath } from "../town/route";
@@ -78,9 +78,9 @@ export function createShell(opts: {
 
   scene.background = new Color(FOG_COLOR);
   scene.fog = new Fog(FOG_COLOR, FOG_NEAR, FOG_FAR);
-  const hemi = new HemisphereLight(0xc9dbf2, 0x3a4450, 0.7);
+  const hemi = new HemisphereLight(0xdce8f6, 0x5a4638, 0.92);
   scene.add(hemi);
-  const sun = new DirectionalLight(0xffe6c4, 1.15);
+  const sun = new DirectionalLight(0xffefd0, 1.22);
   sun.position.set(48, 70, 28);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -200,14 +200,9 @@ export function createShell(opts: {
         overlay.toast(ob.kind === "snowman" ? `−${penalty}s Schneemann` : `−${penalty}s Zaun`);
         const x = (ob.aabb.minX + ob.aabb.maxX) / 2;
         const z = (ob.aabb.minZ + ob.aabb.maxZ) / 2;
-        if (ob.kind === "snowman") {
-          fx?.shatterSnowman(x, z);
-          const rec = view.obstacleIndex.get(ob.id);
-          if (rec) setInstanceHidden(rec.mesh, rec.index);
-        } else {
-          const yaw = ob.aabb.maxZ - ob.aabb.minZ > ob.aabb.maxX - ob.aabb.minX ? 0 : Math.PI / 2;
-          tips.push({ id: ob.id, x, z, yaw, t: 0 });
-        }
+        if (ob.kind === "snowman") fx?.shatterSnowman(x, z);
+        const yaw = ob.aabb.maxZ - ob.aabb.minZ > ob.aabb.maxX - ob.aabb.minX ? 0 : Math.PI / 2;
+        tips.push({ id: ob.id, x, z, yaw, t: 0 });
       }
     }
     for (const tip of tips) {
@@ -345,6 +340,45 @@ export function createShell(opts: {
     },
     getSeed() {
       return rng.seed;
+    },
+    getCar() {
+      return car;
+    },
+    getTown() {
+      return town;
+    },
+    getJob() {
+      return job;
+    },
+    qaPose(x: number, z: number, heading: number, speed: number) {
+      if (!car || !town) return;
+      car.x = x;
+      car.z = z;
+      car.heading = heading;
+      car.speed = speed;
+      car.vx = Math.sin(heading) * speed;
+      car.vz = Math.cos(heading) * speed;
+      car.steer = 0;
+      car.queuedDeg = 0;
+      car.shake = 0;
+      snapChaseCamera(camera, car, town.walls);
+      carView?.sync(car);
+      updateArrow();
+      render();
+    },
+    qaStep(n: number) {
+      for (let i = 0; i < n; i++) {
+        step(FIXED_DT);
+        if (car && town) updateChaseCamera(camera, car, town.walls, FIXED_DT);
+        fx?.update(FIXED_DT, fsm.getState() === "playing" ? car : null, camera);
+        if (view) fx?.pulseLights(view.lights, simTime);
+      }
+      if (car) {
+        carView?.sync(car);
+        overlay.setHud(score.timeLeft, score.score, score.combo);
+        updateArrow();
+      }
+      render();
     },
     endRound,
   };

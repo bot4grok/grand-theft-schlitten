@@ -9,7 +9,9 @@ import { Scene } from "three";
 
 const canvas = document.querySelector("#game") as HTMLCanvasElement;
 const overlayRoot = document.querySelector("#overlay") as HTMLElement;
-const debugOn = new URLSearchParams(location.search).has("debug");
+const params = new URLSearchParams(location.search);
+const debugOn = params.has("debug");
+const qaOn = params.has("qa");
 const seed = parseSeedParam(location.search);
 
 const renderer = createRenderer(canvas);
@@ -58,6 +60,36 @@ window.visualViewport?.addEventListener("resize", layout);
 
 layout();
 shell.boot();
+
+if (qaOn) {
+  window.__GTS_QA__ = {
+    start() {
+      shell.start();
+      perf.stopLoop();
+    },
+    keys(codes: string[]) {
+      input.blur();
+      for (const code of codes) input.keyDown(code);
+    },
+    step(n: number) {
+      shell.qaStep(n);
+    },
+    pose(x: number, z: number, heading: number, speed: number) {
+      shell.qaPose(x, z, heading, speed);
+    },
+    car() {
+      return shell.getCar();
+    },
+    town() {
+      return shell.getTown();
+    },
+    jobHouse() {
+      const id = shell.getJob()?.houseId() ?? null;
+      if (id === null) return null;
+      return shell.getTown()?.houses.find((h) => h.id === id) ?? null;
+    },
+  };
+}
 
 if (debugOn) {
   window.__GTS_END__ = () => shell.endRound();

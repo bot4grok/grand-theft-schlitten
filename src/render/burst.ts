@@ -32,7 +32,7 @@ export function shatterOffsets(count: number): BurstBit[] {
       vx: Math.cos(a) * (2.6 + (i % 3) * 0.7),
       vy: up,
       vz: Math.sin(a) * (2.6 + (i % 3) * 0.7),
-      s: 0.28 + (i % 3) * 0.1,
+      s: 0.72 + (i % 3) * 0.22,
       gravity: -18,
       decay: 1.15,
     });

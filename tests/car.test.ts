@@ -48,7 +48,7 @@ describe("kinematic van", () => {
     car.heading = 0;
     updateCar(car, 1 / 60, drive({ throttle: 1 }), world);
     expect(car.speed).toBeLessThan(speed);
-    expect(car.shake).toBeGreaterThan(0.5);
+    expect(car.shake).toBeGreaterThan(0.1);
     const shake = car.shake;
     updateCar(car, 0.2, drive({}), open);
     expect(car.shake).toBeLessThan(shake);

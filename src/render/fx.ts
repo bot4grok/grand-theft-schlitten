@@ -62,9 +62,9 @@ export function createFx(scene: Scene, chimneys: { x: number; y: number; z: numb
   const p = new Vector3();
   const s = new Vector3();
 
-  const FLAKES = 280;
+  const FLAKES = 360;
   const flakeMat = new MeshBasicMaterial({ map: snowTex, transparent: true, depthWrite: false });
-  const snow = new InstancedMesh(new PlaneGeometry(0.28, 0.28), flakeMat, FLAKES);
+  const snow = new InstancedMesh(new PlaneGeometry(0.62, 0.62), flakeMat, FLAKES);
   const flakePos: { x: number; y: number; z: number; sc: number; v: number }[] = [];
   const e = townExtent() * 0.7;
   for (let i = 0; i < FLAKES; i++) {
@@ -72,21 +72,21 @@ export function createFx(scene: Scene, chimneys: { x: number; y: number; z: numb
       x: (Math.random() - 0.5) * e * 2,
       y: Math.random() * 28,
       z: (Math.random() - 0.5) * e * 2,
-      sc: 0.5 + Math.random() * 0.8,
-      v: 1.4 + Math.random() * 1.8,
+      sc: 0.85 + Math.random() * 1.1,
+      v: 1.1 + Math.random() * 1.4,
     });
   }
   scene.add(snow);
 
-  const puffsPer = 2;
+  const puffsPer = 3;
   const SMOKE = Math.max(1, chimneys.length * puffsPer);
   const smokeMat = new MeshBasicMaterial({
     map: smokeTex,
     transparent: true,
     depthWrite: false,
-    opacity: 0.45,
+    opacity: 0.72,
   });
-  const smoke = new InstancedMesh(new PlaneGeometry(1, 1), smokeMat, SMOKE);
+  const smoke = new InstancedMesh(new PlaneGeometry(1.6, 1.6), smokeMat, SMOKE);
   const puffs: Puff[] = [];
   for (let i = 0; i < SMOKE; i++) {
     const ch = i % Math.max(1, chimneys.length);
@@ -102,10 +102,10 @@ export function createFx(scene: Scene, chimneys: { x: number; y: number; z: numb
   }
   scene.add(smoke);
 
-  const TRACKS = 80;
+  const TRACKS = 120;
   const trackMesh = new InstancedMesh(
-    new PlaneGeometry(0.32, 0.7),
-    new MeshBasicMaterial({ color: 0x9aa8b8, transparent: true, opacity: 0.35, depthWrite: false }),
+    new PlaneGeometry(0.55, 0.95),
+    new MeshBasicMaterial({ color: 0x5d6d80, transparent: true, opacity: 0.58, depthWrite: false }),
     TRACKS,
   );
   trackMesh.instanceMatrix.setUsage(DynamicDrawUsage);
@@ -114,10 +114,10 @@ export function createFx(scene: Scene, chimneys: { x: number; y: number; z: numb
   let trackAcc = 0;
   scene.add(trackMesh);
 
-  const SPRAY = 16;
+  const SPRAY = 24;
   const sprayMesh = new InstancedMesh(
-    new PlaneGeometry(0.4, 0.4),
-    new MeshBasicMaterial({ map: snowTex, transparent: true, depthWrite: false, opacity: 0.45 }),
+    new PlaneGeometry(0.75, 0.75),
+    new MeshBasicMaterial({ map: snowTex, transparent: true, depthWrite: false, opacity: 0.8 }),
     SPRAY,
   );
   scene.add(sprayMesh);
@@ -132,8 +132,8 @@ export function createFx(scene: Scene, chimneys: { x: number; y: number; z: numb
   puffMesh.instanceMatrix.setUsage(DynamicDrawUsage);
   scene.add(puffMesh);
 
-  const chunkMat = new MeshLambertMaterial({ color: 0xeef4fb });
-  const chunkMesh = new InstancedMesh(new SphereGeometry(0.32, 6, 5), chunkMat, PARTICLE_POOL);
+  const chunkMat = new MeshLambertMaterial({ color: 0xf4f8fd });
+  const chunkMesh = new InstancedMesh(new SphereGeometry(0.55, 6, 5), chunkMat, PARTICLE_POOL);
   chunkMesh.instanceMatrix.setUsage(DynamicDrawUsage);
   chunkMesh.castShadow = true;
   scene.add(chunkMesh);
@@ -203,8 +203,8 @@ export function createFx(scene: Scene, chimneys: { x: number; y: number; z: numb
       for (const bit of burstOffsets(8)) spawn("puff", x, y, z, bit);
     },
     shatterSnowman(x: number, z: number) {
-      for (const bit of shatterOffsets(6)) spawn("chunk", x, 0.9, z, bit);
-      for (const bit of burstOffsets(6)) spawn("puff", x, 0.7, z, bit);
+      for (const bit of shatterOffsets(6)) spawn("chunk", x, 1.1, z, bit);
+      for (const bit of burstOffsets(8)) spawn("puff", x, 0.8, z, bit);
     },
     doorGlow(x: number, y: number, z: number) {
       glowLife = 1;
@@ -242,27 +242,31 @@ export function createFx(scene: Scene, chimneys: { x: number; y: number; z: numb
           puff.y = src.y;
           puff.z = src.z;
         }
-        puff.y = src.y + puff.life * 4.2;
-        puff.x = src.x + Math.sin(puff.life * 6 + i) * 0.35;
-        puff.s = 0.55 + puff.life * 1.5;
+        puff.y = src.y + puff.life * 5.4;
+        puff.x = src.x + Math.sin(puff.life * 6 + i) * 0.55;
+        puff.s = 0.95 + puff.life * 2.2;
         dummy.compose(p.set(puff.x, puff.y, puff.z), billboard, s.set(puff.s, puff.s, puff.s));
         smoke.setMatrixAt(i, dummy);
       }
       smoke.instanceMatrix.needsUpdate = true;
 
-      if (car && Math.abs(car.speed) > 3) {
+      if (car && Math.abs(car.speed) > 2.2) {
         trackAcc += dt * Math.abs(car.speed);
-        if (trackAcc > 0.35) {
+        if (trackAcc > 0.22) {
           trackAcc = 0;
           const hx = Math.sin(car.heading);
           const hz = Math.cos(car.heading);
-          dummy.compose(
-            p.set(car.x - hx * 1.4, 0.04, car.z - hz * 1.4),
-            q.setFromAxisAngle(new Vector3(0, 1, 0), car.heading).multiply(trackQ),
-            s.set(1, 1, 1),
-          );
-          trackMesh.setMatrixAt(trackI % TRACKS, dummy);
-          trackI += 1;
+          const sx = -hz;
+          const sz = hx;
+          for (const side of [-1, 1]) {
+            dummy.compose(
+              p.set(car.x - hx * 1.5 + sx * side * 0.7, 0.05, car.z - hz * 1.5 + sz * side * 0.7),
+              q.setFromAxisAngle(new Vector3(0, 1, 0), car.heading).multiply(trackQ),
+              s.set(1, 1, 1),
+            );
+            trackMesh.setMatrixAt(trackI % TRACKS, dummy);
+            trackI += 1;
+          }
           trackMesh.instanceMatrix.needsUpdate = true;
         }
         for (let i = 0; i < SPRAY; i++) {
@@ -273,9 +277,9 @@ export function createFx(scene: Scene, chimneys: { x: number; y: number; z: numb
           const pz = hx * side;
           const t = (i / SPRAY + performance.now() * 0.001) % 1;
           dummy.compose(
-            p.set(car.x - hx * 1.6 + px * 0.9, 0.2 + t * 0.8, car.z - hz * 1.6 + pz * 0.9),
+            p.set(car.x - hx * 1.7 + px * 1.15, 0.28 + t * 1.15, car.z - hz * 1.7 + pz * 1.15),
             billboard,
-            s.set(0.25 + t * 0.5, 0.25 + t * 0.5, 0.25 + t * 0.5),
+            s.set(0.55 + t * 0.85, 0.55 + t * 0.85, 0.55 + t * 0.85),
           );
           sprayMesh.setMatrixAt(i, dummy);
         }
@@ -365,7 +369,7 @@ export function createFx(scene: Scene, chimneys: { x: number; y: number; z: numb
     pulseLights(mesh: InstancedMesh, t: number) {
       const c = new Color();
       for (let i = 0; i < mesh.count; i++) {
-        const blink = 0.65 + 0.35 * Math.sin(t * 4 + i * 0.7);
+        const blink = 0.45 + 0.55 * Math.sin(t * 5 + i * 0.7);
         const base = [0xff3b3b, 0x3bff6a, 0xffd24a, 0x7ab8ff][i % 4]!;
         c.setHex(base).multiplyScalar(blink);
         mesh.setColorAt(i, c);

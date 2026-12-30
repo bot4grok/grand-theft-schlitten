@@ -130,9 +130,11 @@ export function generateTown(seed: number): Town {
         const height = rng.float(6.5, 9.2);
         const aabb = houseAabb(spot.x, spot.z, spot.facing, w, d);
         const { door, zone } = doorAndZone(aabb, spot.facing);
+        const hx = (aabb.minX + aabb.maxX) / 2;
+        const hz = (aabb.minZ + aabb.maxZ) / 2;
         const chimney = {
-          x: (aabb.minX + aabb.maxX) / 2 + rng.float(-1.4, 1.4),
-          z: (aabb.minZ + aabb.maxZ) / 2 + rng.float(-1.2, 1.2),
+          x: hx + (door.x - hx) * 0.42 + rng.float(-0.7, 0.7),
+          z: hz + (door.z - hz) * 0.42 + rng.float(-0.7, 0.7),
         };
         houses.push({
           id: houseId++,
@@ -220,20 +222,21 @@ function scatterSnowmen(
     const side = rng.int(0, 3);
     let x = o.x + BLOCK_SIZE / 2;
     let z = o.z + BLOCK_SIZE / 2;
+    const curb = 0.95;
     if (side === 0) {
-      x = o.x - STREET_WIDTH * 0.28;
-      z = o.z + rng.float(4, BLOCK_SIZE - 4);
+      x = o.x - curb;
+      z = o.z + rng.float(5, BLOCK_SIZE - 5);
     } else if (side === 1) {
-      x = o.x + BLOCK_SIZE + STREET_WIDTH * 0.28;
-      z = o.z + rng.float(4, BLOCK_SIZE - 4);
+      x = o.x + BLOCK_SIZE + curb;
+      z = o.z + rng.float(5, BLOCK_SIZE - 5);
     } else if (side === 2) {
-      z = o.z - STREET_WIDTH * 0.28;
-      x = o.x + rng.float(4, BLOCK_SIZE - 4);
+      z = o.z - curb;
+      x = o.x + rng.float(5, BLOCK_SIZE - 5);
     } else {
-      z = o.z + BLOCK_SIZE + STREET_WIDTH * 0.28;
-      x = o.x + rng.float(4, BLOCK_SIZE - 4);
+      z = o.z + BLOCK_SIZE + curb;
+      x = o.x + rng.float(5, BLOCK_SIZE - 5);
     }
-    const r = 0.7;
+    const r = 0.85;
     obstacles.push({
       id: `snow:${col}:${row}:${i}`,
       kind: "snowman",

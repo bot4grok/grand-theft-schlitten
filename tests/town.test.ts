@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { CAR_RADIUS, GRID_SIZE } from "../src/core/config";
+import { BLOCK_SIZE, CAR_RADIUS, GRID_SIZE, STREET_WIDTH } from "../src/core/config";
 import { circleHitsAabb } from "../src/town/collision";
-import { generateTown } from "../src/town/generate";
+import { blockOrigin, generateTown } from "../src/town/generate";
 import { hopCount, houseNode, pickHouse, shortestPath } from "../src/town/route";
 
 function zoneStreetSample(house: { aabb: { minX: number; maxX: number; minZ: number; maxZ: number }; zone: { minX: number; maxX: number; minZ: number; maxZ: number } }) {
@@ -47,6 +47,31 @@ describe("town generator", () => {
     const b = generateTown(99);
     expect(a.houses[0]?.color).not.toBe(b.houses[0]?.color);
     expect(a.obstacles.map((o) => o.id).join()).not.toBe(b.obstacles.map((o) => o.id).join());
+  });
+
+  it("puts snowmen on the curb, not in the driving lane", () => {
+    const town = generateTown(42);
+    const snowmen = town.obstacles.filter((o) => o.kind === "snowman");
+    expect(snowmen.length).toBeGreaterThan(8);
+    for (const o of snowmen) {
+      const x = (o.aabb.minX + o.aabb.maxX) / 2;
+      const z = (o.aabb.minZ + o.aabb.maxZ) / 2;
+      let curb = Infinity;
+      for (let row = 0; row < GRID_SIZE; row++) {
+        for (let col = 0; col < GRID_SIZE; col++) {
+          const b = blockOrigin(col, row);
+          const dx = x < b.x ? b.x - x : x > b.x + BLOCK_SIZE ? x - (b.x + BLOCK_SIZE) : 0;
+          const dz = z < b.z ? b.z - z : z > b.z + BLOCK_SIZE ? z - (b.z + BLOCK_SIZE) : 0;
+          if (dx === 0 && z >= b.z && z <= b.z + BLOCK_SIZE) curb = Math.min(curb, 0);
+          else if (dz === 0 && x >= b.x && x <= b.x + BLOCK_SIZE) curb = Math.min(curb, 0);
+          else if (dx > 0 && dz === 0) curb = Math.min(curb, dx);
+          else if (dz > 0 && dx === 0) curb = Math.min(curb, dz);
+        }
+      }
+      expect(curb).toBeGreaterThan(0.4);
+      expect(curb).toBeLessThan(1.5);
+      expect(curb).toBeLessThan(STREET_WIDTH * 0.2);
+    }
   });
 
   it("keeps a driveable sample of every delivery zone off the solid walls", () => {

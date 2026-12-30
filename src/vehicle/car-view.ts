@@ -4,15 +4,39 @@ import {
   CylinderGeometry,
   Group,
   Mesh,
+  MeshBasicMaterial,
   MeshLambertMaterial,
   Scene,
 } from "three";
 import type { CarState } from "./car";
 
-function mat(hex: number, extra?: { emissive?: number }) {
+function lambert(hex: number, extra?: { emissive?: number }) {
   const m = new MeshLambertMaterial({ color: hex });
   if (extra?.emissive) m.emissive = new Color(extra.emissive);
   return m;
+}
+
+function basic(hex: number) {
+  return new MeshBasicMaterial({ color: hex });
+}
+
+function box(
+  w: number,
+  h: number,
+  d: number,
+  x: number,
+  y: number,
+  z: number,
+  mat: MeshLambertMaterial | MeshBasicMaterial,
+  parent: Group,
+  shadow = true,
+) {
+  const mesh = new Mesh(new BoxGeometry(w, h, d), mat);
+  mesh.position.set(x, y, z);
+  mesh.castShadow = shadow;
+  mesh.receiveShadow = shadow;
+  parent.add(mesh);
+  return mesh;
 }
 
 export function createCarView(scene: Scene) {
@@ -20,53 +44,83 @@ export function createCarView(scene: Scene) {
   const body = new Group();
   root.add(body);
 
-  const cabin = new Mesh(new BoxGeometry(2.15, 1.55, 2.4), mat(0xc0392b));
-  cabin.position.set(0, 1.45, 0.2);
-  cabin.castShadow = true;
-  const cargo = new Mesh(new BoxGeometry(2.35, 2.05, 3.1), mat(0xa93226));
-  cargo.position.set(0, 1.85, -1.45);
-  cargo.castShadow = true;
-  const nose = new Mesh(new BoxGeometry(2.2, 0.35, 1.1), mat(0x1f242b));
-  nose.position.set(0, 0.72, 1.15);
-  const bumper = new Mesh(new BoxGeometry(2.25, 0.28, 0.28), mat(0xd5dee8));
-  bumper.position.set(0, 0.55, 1.65);
-  const window = new Mesh(new BoxGeometry(1.85, 0.72, 0.08), mat(0x9fd7ff, { emissive: 0x1a3344 }));
-  window.position.set(0, 1.85, 1.38);
-  const lightL = new Mesh(new BoxGeometry(0.28, 0.18, 0.08), new MeshLambertMaterial({
-    color: 0xfff4c8,
-    emissive: new Color(0xffe08a),
-  }));
-  const lightR = lightL.clone();
-  lightL.position.set(-0.75, 0.85, 1.68);
-  lightR.position.set(0.75, 0.85, 1.68);
-  const stripe = new Mesh(new BoxGeometry(2.36, 0.18, 3.12), mat(0xf4e6c3));
-  stripe.position.set(0, 2.5, -1.45);
-  const tailL = new Mesh(new BoxGeometry(0.28, 0.16, 0.06), new MeshLambertMaterial({
-    color: 0xff6655,
-    emissive: new Color(0x661010),
-  }));
-  const tailR = tailL.clone();
-  tailL.position.set(-0.8, 1.15, -3.02);
-  tailR.position.set(0.8, 1.15, -3.02);
+  const red = lambert(0xc0392b, { emissive: 0x3a0c0c });
+  const darkRed = lambert(0x8e1e18, { emissive: 0x280808 });
+  const cream = lambert(0xf3e4c4);
+  const chrome = lambert(0xd9e2ea);
+  const black = lambert(0x1a1d22);
+  const glass = basic(0xb8e7ff);
+  const head = basic(0xfff1b0);
+  const tail = basic(0xff5a48);
 
-  body.add(cabin, cargo, nose, bumper, window, lightL, lightR, stripe, tailL, tailR);
+  box(2.28, 1.05, 2.55, 0, 1.05, 0.55, red, body);
+  box(2.42, 1.85, 3.05, 0, 1.55, -1.55, darkRed, body);
+  box(2.32, 0.22, 2.55, 0, 1.62, 0.55, cream, body);
+  box(2.46, 0.16, 3.08, 0, 2.52, -1.55, cream, body);
 
-  const wheels: Mesh[] = [];
-  const wheelGeo = new CylinderGeometry(0.42, 0.42, 0.32, 10);
-  wheelGeo.rotateZ(Math.PI / 2);
-  const wheelMat = mat(0x1a1a1a);
-  const hubs = [
-    [-1.05, 0.42, 0.95],
-    [1.05, 0.42, 0.95],
-    [-1.05, 0.42, -1.55],
-    [1.05, 0.42, -1.55],
+  box(2.05, 0.82, 0.08, 0, 1.95, 1.82, glass, body, false);
+  box(0.08, 0.62, 1.15, -1.16, 1.78, 0.7, glass, body, false);
+  box(0.08, 0.62, 1.15, 1.16, 1.78, 0.7, glass, body, false);
+  box(0.08, 0.7, 1.4, -1.24, 1.85, -1.5, glass, body, false);
+  box(0.08, 0.7, 1.4, 1.24, 1.85, -1.5, glass, body, false);
+  box(1.55, 0.7, 0.08, 0, 1.85, -3.08, glass, body, false);
+
+  box(2.2, 0.32, 0.95, 0, 0.72, 1.55, black, body);
+  box(2.32, 0.26, 0.28, 0, 0.52, 1.95, chrome, body);
+  box(2.32, 0.26, 0.22, 0, 0.55, -3.1, chrome, body);
+
+  const headL = box(0.38, 0.24, 0.12, -0.78, 0.88, 1.98, head, body, false);
+  const headR = box(0.38, 0.24, 0.12, 0.78, 0.88, 1.98, head, body, false);
+  void headL;
+  void headR;
+  box(0.36, 0.2, 0.1, -0.85, 1.15, -3.12, tail, body, false);
+  box(0.36, 0.2, 0.1, 0.85, 1.15, -3.12, tail, body, false);
+
+  box(0.18, 0.55, 2.9, -1.28, 1.45, -1.5, cream, body);
+  box(0.18, 0.55, 2.9, 1.28, 1.45, -1.5, cream, body);
+
+  const giftColors = [0x2ecc71, 0x3498db, 0xf1c40f, 0xe67e22];
+  const giftSpots = [
+    [-0.55, 2.78, -0.85],
+    [0.5, 2.72, -1.35],
+    [-0.15, 2.95, -2.15],
+    [0.55, 2.7, -2.4],
+    [-0.6, 2.7, -2.55],
   ] as const;
-  for (const [x, y, z] of hubs) {
-    const wheel = new Mesh(wheelGeo, wheelMat);
-    wheel.position.set(x, y, z);
-    wheel.castShadow = true;
-    root.add(wheel);
-    wheels.push(wheel);
+  giftSpots.forEach(([x, y, z], i) => {
+    const wrap = basic(giftColors[i % giftColors.length]!);
+    box(0.55, 0.42, 0.55, x, y, z, wrap, body, false);
+    box(0.58, 0.1, 0.12, x, y + 0.08, z, cream, body, false);
+  });
+
+  const mirrorL = box(0.12, 0.18, 0.28, -1.28, 1.55, 1.45, black, body);
+  const mirrorR = box(0.12, 0.18, 0.28, 1.28, 1.55, 1.45, black, body);
+  void mirrorL;
+  void mirrorR;
+
+  type Wheel = { holder: Group; mesh: Mesh; front: boolean };
+  const wheels: Wheel[] = [];
+  const tire = new CylinderGeometry(0.52, 0.52, 0.38, 12);
+  tire.rotateZ(Math.PI / 2);
+  const hubGeo = new CylinderGeometry(0.22, 0.22, 0.4, 8);
+  hubGeo.rotateZ(Math.PI / 2);
+  const tireMat = lambert(0x141414);
+  const hubMat = lambert(0xc5cdd4);
+  const hubs = [
+    { x: -1.18, y: 0.52, z: 0.95, front: true },
+    { x: 1.18, y: 0.52, z: 0.95, front: true },
+    { x: -1.18, y: 0.52, z: -1.85, front: false },
+    { x: 1.18, y: 0.52, z: -1.85, front: false },
+  ];
+  for (const h of hubs) {
+    const holder = new Group();
+    holder.position.set(h.x, h.y, h.z);
+    const mesh = new Mesh(tire, tireMat);
+    mesh.castShadow = true;
+    const hub = new Mesh(hubGeo, hubMat);
+    holder.add(mesh, hub);
+    root.add(holder);
+    wheels.push({ holder, mesh, front: h.front });
   }
 
   scene.add(root);
@@ -74,12 +128,16 @@ export function createCarView(scene: Scene) {
   return {
     root,
     sync(car: CarState) {
-      root.position.set(car.x, car.bounce * 0.12, car.z);
-      root.rotation.y = car.heading + Math.sin(car.wheel * 22) * car.shake * 0.18;
-      body.rotation.z = car.roll + Math.sin(car.wheel * 10) * car.shake * 0.1;
-      body.rotation.x = Math.sin(car.wheel * 14) * car.shake * 0.12;
-      body.position.y = Math.abs(car.bounce) * 0.05;
-      for (const w of wheels) w.rotation.x = car.wheel;
+      root.position.set(car.x, car.bounce * 0.1, car.z);
+      root.rotation.y = car.heading + Math.sin(car.wheel * 9) * car.shake * 0.035;
+      body.rotation.z = car.roll;
+      body.rotation.x = car.bounce * 0.04;
+      body.position.y = Math.abs(car.bounce) * 0.04;
+      const steerYaw = car.steer * 0.42;
+      for (const w of wheels) {
+        w.holder.rotation.y = w.front ? steerYaw : 0;
+        w.mesh.rotation.x = car.wheel;
+      }
     },
     dispose() {
       scene.remove(root);

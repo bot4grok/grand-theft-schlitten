@@ -8,7 +8,7 @@ function tap(input: ReturnType<typeof createInput>, id: number, x: number, t: nu
 }
 
 describe("touch steering", () => {
-  it("fires one 45° impulse per tap and does not repeat while held", () => {
+  it("fires one impulse per tap and does not repeat while held", () => {
     const input = createInput();
     input.setWidth(200);
     input.pointerDown(1, 20, 0);
