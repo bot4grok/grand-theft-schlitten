@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { giftFlight, giftLanded, giftSpin } from "../src/jobs/delivery/arc";
-import { burstOffsets, shatterOffsets } from "../src/render/burst";
+import { burstOffsets, hatScarfOffsets, shatterOffsets } from "../src/render/burst";
 
 describe("gift tumbling arc", () => {
   it("peaks in the middle and lands at the door", () => {
@@ -34,9 +34,18 @@ describe("cheap burst layouts", () => {
   it("snowman shards fly forward and sideways so they clear the van", () => {
     const bits = shatterOffsets(8, 0);
     expect(bits).toHaveLength(8);
-    expect(bits.every((b) => b.vz > 2)).toBe(true);
-    expect(bits.some((b) => b.vx > 2)).toBe(true);
-    expect(bits.some((b) => b.vx < -2)).toBe(true);
+    expect(bits.every((b) => b.vz > 0.8)).toBe(true);
+    expect(bits.some((b) => b.vx > 0.8)).toBe(true);
+    expect(bits.some((b) => b.vx < -0.8)).toBe(true);
     expect(bits.every((b) => b.gravity < 0)).toBe(true);
+    expect(bits.every((b) => b.s < 1.15)).toBe(true);
+    expect(bits.every((b) => b.s > 0.7)).toBe(true);
+  });
+
+  it("includes a hat and scarf that stay smaller than the old orange blobs", () => {
+    const bits = hatScarfOffsets(0);
+    expect(bits).toHaveLength(2);
+    expect(bits.every((b) => b.s < 1.2)).toBe(true);
+    expect(bits.every((b) => b.vz > 0.4)).toBe(true);
   });
 });

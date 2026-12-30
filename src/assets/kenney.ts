@@ -20,11 +20,10 @@ export type MeasuredMesh = {
 export type KenneyKit = {
   delivery: Group;
   wheel: MeasuredMesh;
-  houses: MeasuredMesh[];
   trees: MeasuredMesh[];
   decoratedTree: MeasuredMesh;
   snowman: MeasuredMesh;
-  presents: Group[];
+  lights: MeasuredMesh;
 };
 
 const BASE = `${import.meta.env.BASE_URL}kenney`;
@@ -86,40 +85,29 @@ export async function loadKenney(): Promise<KenneyKit> {
   const [
     delivery,
     wheel,
-    houseA,
-    houseE,
-    houseH,
-    houseK,
     treeA,
     treeB,
     treeC,
     decorated,
     snowman,
-    presentA,
-    presentB,
+    lights,
   ] = await Promise.all([
     loadGltf(`${BASE}/car/delivery.glb`),
     loadGltf(`${BASE}/car/wheel-dark.glb`),
-    loadGltf(`${BASE}/houses/building-type-a.glb`),
-    loadGltf(`${BASE}/houses/building-type-e.glb`),
-    loadGltf(`${BASE}/houses/building-type-h.glb`),
-    loadGltf(`${BASE}/houses/building-type-k.glb`),
     loadGltf(`${BASE}/holiday/tree-snow-a.glb`),
     loadGltf(`${BASE}/holiday/tree-snow-b.glb`),
     loadGltf(`${BASE}/holiday/tree-snow-c.glb`),
     loadGltf(`${BASE}/holiday/tree-decorated-snow.glb`),
     loadGltf(`${BASE}/holiday/snowman-hat.glb`),
-    loadGltf(`${BASE}/holiday/present-a-cube.glb`),
-    loadGltf(`${BASE}/holiday/present-b-cube.glb`),
+    loadGltf(`${BASE}/holiday/lights-colored.glb`),
   ]);
 
   return {
     delivery,
     wheel: measureMesh(wheel),
-    houses: [houseA, houseE, houseH, houseK].map(measureMesh),
     trees: [treeA, treeB, treeC].map(measureMesh),
     decoratedTree: measureMesh(decorated),
     snowman: measureMesh(snowman),
-    presents: [presentA, presentB],
+    lights: measureMesh(lights),
   };
 }

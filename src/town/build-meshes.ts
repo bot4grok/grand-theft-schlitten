@@ -1,6 +1,7 @@
 import {
   BoxGeometry,
   BufferAttribute,
+  BufferGeometry,
   Color,
   ConeGeometry,
   CylinderGeometry,
@@ -10,16 +11,17 @@ import {
   Mesh,
   MeshLambertMaterial,
   MeshBasicMaterial,
+  DoubleSide,
   PlaneGeometry,
   Quaternion,
   Scene,
   SphereGeometry,
+  TorusGeometry,
   Vector3,
-  type BufferGeometry,
 } from "three";
 import type { KenneyKit, MeasuredMesh } from "../assets/kenney";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { BLOCK_SIZE, GRID_SIZE, STREET_WIDTH, townExtent } from "../core/config";
+import { BLOCK_SIZE, GRID_SIZE, townExtent } from "../core/config";
 import type { Obstacle } from "./collision";
 import { blockOrigin, type House, type Town } from "./generate";
 
@@ -31,6 +33,37 @@ const TREE_SNOW = 0xf4f8fc;
 const TRUNK = 0x6a4028;
 const FENCE = 0x8a5a3a;
 const LAMP = 0x2a2f38;
+const WREATH = 0x1f6b3a;
+const BOW = 0xc62828;
+
+export type CabinMetrics = {
+  w: number;
+  d: number;
+  cx: number;
+  cz: number;
+  alongZ: boolean;
+  span: number;
+  ridge: number;
+  peak: number;
+};
+
+export function cabinMetrics(house: House): CabinMetrics {
+  const w = house.aabb.maxX - house.aabb.minX;
+  const d = house.aabb.maxZ - house.aabb.minZ;
+  const alongZ = house.facing === 0 || house.facing === 2;
+  const span = alongZ ? w : d;
+  const ridge = alongZ ? d : w;
+  return {
+    w,
+    d,
+    cx: (house.aabb.minX + house.aabb.maxX) / 2,
+    cz: (house.aabb.minZ + house.aabb.maxZ) / 2,
+    alongZ,
+    span,
+    ridge,
+    peak: Math.max(1.85, span * 0.28),
+  };
+}
 
 function paint(geo: BufferGeometry, hex: number): BufferGeometry {
   const color = new Color(hex);
@@ -71,76 +104,218 @@ function merge(parts: BufferGeometry[]): BufferGeometry {
   return merged;
 }
 
-function houseParts(house: House, lit: BufferGeometry[], lights: { x: number; y: number; z: number; c: number }[]) {
-  const { aabb, height, color, roof, trim, facing } = house;
-  const cx = (aabb.minX + aabb.maxX) / 2;
-  const cz = (aabb.minZ + aabb.maxZ) / 2;
-  const w = aabb.maxX - aabb.minX;
-  const d = aabb.maxZ - aabb.minZ;
+function roofPlane(
+  ridgeLen: number,
+  slopeLen: number,
+  thick: number,
+  x: number,
+  y: number,
+  z: number,
+  pitchX: number,
+  yaw: number,
+  hex: number,
+): BufferGeometry {
+  const g = new BoxGeometry(ridgeLen, thick, slopeLen);
+  g.rotateX(pitchX);
+  if (yaw) g.rotateY(yaw);
+  g.translate(x, y, z);
+  return paint(g, hex);
+}
+
+function gableFace(
+  span: number,
+  peak: number,
+  wallH: number,
+  x: number,
+  z: number,
+  alongZ: boolean,
+  normalSign: number,
+  hex: number,
+): BufferGeometry {
+  const hw = span / 2;
+  const ay = wallH;
+  const by = wallH;
+  const cy = wallH + peak;
+  let ax: number;
+  let az: number;
+  let bx: number;
+  let bz: number;
+  let cx: number;
+  let cz: number;
+  if (alongZ) {
+    ax = x - hw;
+    az = z;
+    bx = x + hw;
+    bz = z;
+    cx = x;
+    cz = z;
+  } else {
+    ax = x;
+    az = z - hw;
+    bx = x;
+    bz = z + hw;
+    cx = x;
+    cz = z;
+  }
+  const pos = normalSign > 0
+    ? [ax, ay, az, bx, by, bz, cx, cy, cz]
+    : [bx, by, bz, ax, ay, az, cx, cy, cz];
+  const g = new BufferGeometry();
+  g.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3));
+  g.setAttribute("uv", new BufferAttribute(new Float32Array([0, 0, 1, 0, 0.5, 1]), 2));
+  g.setIndex([0, 1, 2]);
+  g.computeVertexNormals();
+  return paint(g, hex);
+}
+
+type LightBulb = { x: number; y: number; z: number; c: number };
+type LightString = { x: number; y: number; z: number; yaw: number };
+
+function houseParts(
+  house: House,
+  lit: BufferGeometry[],
+  lights: LightBulb[],
+  strings: LightString[],
+): BufferGeometry[] {
+  const { height, color, roof, facing } = house;
+  const m = cabinMetrics(house);
+  const { w, d, cx, cz, alongZ, span, ridge, peak } = m;
   const parts: BufferGeometry[] = [];
   parts.push(box(w, height, d, cx, height / 2, cz, color));
-  const roofR = Math.max(w, d) * 0.7;
-  parts.push(cone(roofR, 3.6, 4, cx, height + 1.7, cz, roof, Math.PI / 4));
-  parts.push(cone(roofR * 1.12, 2.8, 4, cx, height + 2.7, cz, SNOW, Math.PI / 4));
-  parts.push(box(w + 1.15, 0.95, d + 1.15, cx, height + 0.42, cz, SNOW));
-  const chimneyH = 2.4;
-  parts.push(box(0.95, chimneyH, 0.95, house.chimney.x, height + 2.55, house.chimney.z, 0x6a5048));
-  parts.push(box(1.25, 0.28, 1.25, house.chimney.x, height + 3.75, house.chimney.z, 0x3b332e));
-  parts.push(box(1.35, 0.16, 1.35, house.chimney.x, height + 3.95, house.chimney.z, SNOW));
 
-  const fw = facing === 1 || facing === 3 ? d : w;
-  const doorW = 1.45;
-  const doorH = 2.45;
-  const door = offset(cx, cz, facing, w, d, 0.16);
+  const overhang = 0.22;
+  const snowOver = 0.3;
+  const spanHalf = span / 2;
+  const run = spanHalf + overhang;
+  const snowRun = spanHalf + snowOver;
+  const pitch = Math.atan2(peak, run);
+  const snowPitch = Math.atan2(peak, snowRun);
+  const slopeLen = Math.hypot(run, peak);
+  const snowLen = Math.hypot(snowRun, peak);
+  const yaw = alongZ ? -Math.PI / 2 : 0;
+  const midY = height + peak / 2;
+
+  for (const side of [-1, 1] as const) {
+    const pitchX = side * pitch;
+    const snowPitchX = side * snowPitch;
+    if (alongZ) {
+      parts.push(roofPlane(ridge + overhang * 2, slopeLen, 0.14, cx + side * run / 2, midY, cz, pitchX, yaw, roof));
+      parts.push(roofPlane(
+        ridge + snowOver * 2,
+        snowLen,
+        0.1,
+        cx + side * snowRun / 2,
+        midY + 0.09,
+        cz,
+        snowPitchX,
+        yaw,
+        SNOW,
+      ));
+    } else {
+      parts.push(roofPlane(ridge + overhang * 2, slopeLen, 0.14, cx, midY, cz + side * run / 2, pitchX, yaw, roof));
+      parts.push(roofPlane(
+        ridge + snowOver * 2,
+        snowLen,
+        0.1,
+        cx,
+        midY + 0.09,
+        cz + side * snowRun / 2,
+        snowPitchX,
+        yaw,
+        SNOW,
+      ));
+    }
+  }
+
+  if (alongZ) {
+    parts.push(gableFace(span, peak, height, cx, cz - d / 2, true, -1, color));
+    parts.push(gableFace(span, peak, height, cx, cz + d / 2, true, 1, color));
+    parts.push(box(0.38, 0.2, ridge + snowOver * 2, cx, height + peak + 0.06, cz, SNOW));
+  } else {
+    parts.push(gableFace(span, peak, height, cx - w / 2, cz, false, -1, color));
+    parts.push(gableFace(span, peak, height, cx + w / 2, cz, false, 1, color));
+    parts.push(box(ridge + snowOver * 2, 0.2, 0.38, cx, height + peak + 0.06, cz, SNOW));
+  }
+
+  const chimH = 1.55;
+  parts.push(box(0.55, chimH, 0.55, house.chimney.x, height + peak * 0.42 + chimH / 2, house.chimney.z, 0x6a5048));
+  parts.push(box(0.72, 0.16, 0.72, house.chimney.x, height + peak * 0.42 + chimH + 0.06, house.chimney.z, 0x3b332e));
+  parts.push(box(0.8, 0.1, 0.8, house.chimney.x, height + peak * 0.42 + chimH + 0.16, house.chimney.z, SNOW));
+
+  const doorW = 1.28;
+  const doorH = 2.18;
+  const door = offset(cx, cz, facing, w, d, 0.06);
   parts.push(box(
-    facing === 1 || facing === 3 ? 0.18 : doorW,
+    facing === 1 || facing === 3 ? 0.16 : doorW,
     doorH,
-    facing === 1 || facing === 3 ? doorW : 0.18,
+    facing === 1 || facing === 3 ? doorW : 0.16,
     door.x,
     doorH / 2,
     door.z,
     0x3a241c,
   ));
-  parts.push(box(
-    facing === 1 || facing === 3 ? 0.22 : 0.85,
-    0.85,
-    facing === 1 || facing === 3 ? 0.85 : 0.22,
-    door.x,
-    3.55,
-    door.z,
-    0x1d6b3a,
-  ));
+  parts.push(...wreathAt(door.x, 1.58, door.z, facing));
 
-  const win = 1.35;
+  const fw = facing === 1 || facing === 3 ? d : w;
+  const win = 1.05;
+  const winY = 2.42;
   for (const side of [-1, 1]) {
-    const p = offset(cx, cz, facing, w, d, 0.22, side * fw * 0.28);
+    const pane = offset(cx, cz, facing, w, d, 0.08, side * fw * 0.28);
     const along = facing === 1 || facing === 3;
-    parts.push(box(along ? 0.14 : win + 0.22, win + 0.22, along ? win + 0.22 : 0.14, p.x, 3.5, p.z, trim));
-    lit.push(box(along ? 0.18 : win, win, along ? win : 0.18, p.x, 3.5, p.z, 0xffc878));
-    parts.push(box(along ? 0.2 : 0.08, win, along ? win : 0.08, p.x, 3.5, p.z, 0x4a3024));
-    parts.push(box(along ? 0.2 : win, 0.08, along ? 0.08 : 0.2, p.x, 3.5, p.z, 0x4a3024));
-    if (height > 7.2) {
-      const p2 = offset(cx, cz, facing, w, d, 0.22, side * fw * 0.2);
-      lit.push(box(
-        facing === 1 || facing === 3 ? 0.2 : win * 0.9,
-        win * 0.78,
-        facing === 1 || facing === 3 ? win * 0.9 : 0.2,
-        p2.x,
-        6.35,
-        p2.z,
-        0xffc070,
-      ));
-    }
+    lit.push(box(along ? 0.1 : win, win, along ? win : 0.1, pane.x, winY, pane.z, 0xffe4b0));
+    parts.push(box(along ? 0.12 : 0.07, win, along ? 0.07 : 0.12, pane.x, winY, pane.z, 0x4a3024));
+    parts.push(box(along ? 0.12 : win, 0.07, along ? win : 0.12, pane.x, winY, pane.z, 0x4a3024));
   }
 
   const cols = [0xff3b3b, 0x3bff6a, 0xffd24a, 0x7ab8ff];
-  const eaves = height + 0.22;
-  for (let i = 0; i < 8; i++) {
-    const t = i / 7 - 0.5;
-    const p = offset(cx, cz, facing, w, d, 0.18, t * fw * 0.88);
-    lights.push({ x: p.x, y: eaves, z: p.z, c: cols[i % cols.length]! });
+  const eaveY = height + 0.08;
+  const placeEave = (
+    alongRidge: (t: number) => { x: number; z: number },
+    yawStr: number,
+    count: number,
+    withStrings: boolean,
+  ) => {
+    for (let i = 0; i < count; i++) {
+      const t = count === 1 ? 0 : i / (count - 1) - 0.5;
+      const p = alongRidge(t);
+      lights.push({ x: p.x, y: eaveY - 0.12, z: p.z, c: cols[i % cols.length]! });
+    }
+    if (!withStrings) return;
+    const nStr = Math.max(2, Math.round(fw / 1.15));
+    for (let i = 0; i < nStr; i++) {
+      const t = nStr === 1 ? 0 : i / (nStr - 1) - 0.5;
+      const p = alongRidge(t);
+      strings.push({ x: p.x, y: eaveY - 0.02, z: p.z, yaw: yawStr });
+    }
+  };
+
+  const fascia = (t: number) => offset(cx, cz, facing, w, d, 0.1, t * fw * 0.9);
+  placeEave(fascia, facing * (Math.PI / 2), 9, true);
+
+  for (const side of [-1, 1] as const) {
+    const eaveAlong = (t: number) => {
+      const u = t * ridge * 0.88;
+      if (alongZ) return { x: cx + side * (spanHalf + 0.06), z: cz + u };
+      return { x: cx + u, z: cz + side * (spanHalf + 0.06) };
+    };
+    const eaveYaw = alongZ ? 0 : Math.PI / 2;
+    placeEave(eaveAlong, eaveYaw, 7, false);
   }
+
   return parts;
+}
+
+function wreathAt(x: number, y: number, z: number, facing: number): BufferGeometry[] {
+  const torus = new TorusGeometry(0.34, 0.08, 6, 12);
+  if (facing === 1) torus.rotateY(Math.PI / 2);
+  else if (facing === 3) torus.rotateY(-Math.PI / 2);
+  else if (facing === 0) torus.rotateY(Math.PI);
+  const out = offset(x, z, facing, 0, 0, 0.12);
+  torus.translate(out.x, y, out.z);
+  return [
+    paint(torus, WREATH),
+    box(0.24, 0.16, 0.12, out.x, y + 0.34, out.z, BOW),
+  ];
 }
 
 function offset(
@@ -218,10 +393,28 @@ function treeAt(
   }
 }
 
+export function lampPositions(): { x: number; z: number }[] {
+  const spots: { x: number; z: number }[] = [];
+  const inset = 1.7;
+  const corners = [
+    [inset, inset],
+    [BLOCK_SIZE - inset, inset],
+    [inset, BLOCK_SIZE - inset],
+    [BLOCK_SIZE - inset, BLOCK_SIZE - inset],
+  ] as const;
+  for (let row = 0; row < GRID_SIZE; row++) {
+    for (let col = 0; col < GRID_SIZE; col++) {
+      const o = blockOrigin(col, row);
+      for (const [lx, lz] of corners) spots.push({ x: o.x + lx, z: o.z + lz });
+    }
+  }
+  return spots;
+}
+
 function treesAndLamps(
   town: Town,
   lit: BufferGeometry[],
-  lights: { x: number; y: number; z: number; c: number }[],
+  lights: LightBulb[],
   skipYardTrees = false,
 ): BufferGeometry[] {
   const parts: BufferGeometry[] = [];
@@ -231,7 +424,7 @@ function treesAndLamps(
   };
   let k = 1;
   for (let row = 0; row < GRID_SIZE; row++) {
-      for (let col = 0; col < GRID_SIZE; col++) {
+    for (let col = 0; col < GRID_SIZE; col++) {
       const o = blockOrigin(col, row);
       const n = 2 + Math.floor(rng(k++) * 2);
       if (!skipYardTrees) {
@@ -241,13 +434,6 @@ function treesAndLamps(
           treeAt(parts, x, z, 1.15 + rng(k++) * 0.35);
         }
       }
-      const lamp = {
-        x: o.x - STREET_WIDTH * 0.38,
-        z: o.z - STREET_WIDTH * 0.38,
-      };
-      parts.push(cyl(0.14, 0.2, 5.6, lamp.x, 2.8, lamp.z, LAMP));
-      parts.push(box(0.85, 0.3, 0.85, lamp.x, 5.7, lamp.z, 0x1c2026));
-      lit.push(box(0.7, 0.45, 0.7, lamp.x, 5.5, lamp.z, 0xffe6a8));
       if (!skipYardTrees) {
         treeAt(parts, o.x + BLOCK_SIZE / 2, o.z + 2.55, 1.45);
         treeAt(parts, o.x + BLOCK_SIZE / 2, o.z + BLOCK_SIZE - 2.55, 1.45);
@@ -255,6 +441,11 @@ function treesAndLamps(
         treeAt(parts, o.x + BLOCK_SIZE - 2.55, o.z + BLOCK_SIZE / 2, 1.45);
       }
     }
+  }
+  for (const lamp of lampPositions()) {
+    parts.push(cyl(0.12, 0.18, 4.8, lamp.x, 2.4, lamp.z, LAMP));
+    parts.push(box(0.7, 0.22, 0.7, lamp.x, 4.95, lamp.z, 0x1c2026));
+    lit.push(box(0.52, 0.32, 0.52, lamp.x, 4.78, lamp.z, 0xffe6a8));
   }
   const px = town.plaza.x;
   const pz = town.plaza.z;
@@ -291,28 +482,28 @@ export function addTownView(scene: Scene, town: Town, kit?: KenneyKit): TownView
   const group = new Group();
   const staticParts: BufferGeometry[] = [...groundParts()];
   const lit: BufferGeometry[] = [];
-  const bulbs: { x: number; y: number; z: number; c: number }[] = [];
+  const bulbs: LightBulb[] = [];
+  const strings: LightString[] = [];
   const chimneys: { x: number; y: number; z: number }[] = [];
 
   for (const house of town.houses) {
-    if (kit) {
-      const model = kit.houses[house.id % 4]!;
-      const w = house.aabb.maxX - house.aabb.minX;
-      const d = house.aabb.maxZ - house.aabb.minZ;
-      const sc = Math.min(w / Math.max(0.2, model.size.x), d / Math.max(0.2, model.size.z)) * 0.94;
-      staticParts.push(...houseSnowAndTrim(house, lit, bulbs, model.size.y * sc));
-    } else {
-      staticParts.push(...houseParts(house, lit, bulbs));
+    staticParts.push(...houseParts(house, lit, bulbs, strings));
+    const m = cabinMetrics(house);
+    if (house.id % 3 === 0) {
+      chimneys.push({
+        x: house.chimney.x,
+        y: house.height + m.peak * 0.42 + 1.75,
+        z: house.chimney.z,
+      });
     }
-    chimneys.push({ x: house.chimney.x, y: house.height + 4.1, z: house.chimney.z });
   }
   staticParts.push(...treesAndLamps(town, lit, bulbs, Boolean(kit)));
-  if (kit) {
-    placeKenneyHouses(group, town, kit);
-    placeKenneyTrees(group, town, kit);
-  }
+  if (kit) placeKenneyTrees(group, town, kit);
 
-  const townMesh = new Mesh(merge(staticParts), new MeshLambertMaterial({ vertexColors: true }));
+  const townMesh = new Mesh(
+    merge(staticParts),
+    new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }),
+  );
   townMesh.castShadow = true;
   townMesh.receiveShadow = true;
   group.add(townMesh);
@@ -321,7 +512,7 @@ export function addTownView(scene: Scene, town: Town, kit?: KenneyKit): TownView
   group.add(windowMesh);
 
   const lightMesh = new InstancedMesh(
-    new SphereGeometry(0.22, 6, 6),
+    new SphereGeometry(0.16, 6, 6),
     new MeshBasicMaterial(),
     Math.max(1, bulbs.length),
   );
@@ -335,6 +526,8 @@ export function addTownView(scene: Scene, town: Town, kit?: KenneyKit): TownView
   lightMesh.instanceMatrix.needsUpdate = true;
   if (lightMesh.instanceColor) lightMesh.instanceColor.needsUpdate = true;
   group.add(lightMesh);
+
+  if (kit) placeKenneyLightStrings(group, kit, strings);
 
   const snowmenObs = town.obstacles.filter((o) => o.kind === "snowman");
   const fenceObs = town.obstacles.filter((o) => o.kind === "fence");
@@ -368,42 +561,6 @@ export function addTownView(scene: Scene, town: Town, kit?: KenneyKit): TownView
   };
 }
 
-function houseSnowAndTrim(
-  house: House,
-  lit: BufferGeometry[],
-  lights: { x: number; y: number; z: number; c: number }[],
-  snowY = house.height,
-): BufferGeometry[] {
-  const { aabb, trim, facing } = house;
-  const cx = (aabb.minX + aabb.maxX) / 2;
-  const cz = (aabb.minZ + aabb.maxZ) / 2;
-  const w = aabb.maxX - aabb.minX;
-  const d = aabb.maxZ - aabb.minZ;
-  const parts: BufferGeometry[] = [];
-  const roofR = Math.max(w, d) * 0.7;
-  parts.push(cone(roofR, snowY * 0.45, 4, cx, snowY * 0.9, cz, SNOW, Math.PI / 4));
-  parts.push(box(w + 1.6, 1.25, d + 1.6, cx, snowY * 0.72, cz, SNOW));
-  parts.push(box(0.95, 2.2, 0.95, house.chimney.x, snowY + 0.7, house.chimney.z, 0x6a5048));
-  parts.push(box(1.3, 0.22, 1.3, house.chimney.x, snowY + 1.85, house.chimney.z, SNOW));
-  const fw = facing === 1 || facing === 3 ? d : w;
-  const win = 1.2;
-  for (const side of [-1, 1]) {
-    const p = offset(cx, cz, facing, w, d, 0.28, side * fw * 0.26);
-    const along = facing === 1 || facing === 3;
-    parts.push(box(along ? 0.14 : win + 0.2, win + 0.2, along ? win + 0.2 : 0.14, p.x, 3.3, p.z, trim));
-    lit.push(box(along ? 0.2 : win, win, along ? win : 0.2, p.x, 3.3, p.z, 0xffc878));
-    parts.push(box(along ? 0.22 : 0.08, win, along ? win : 0.08, p.x, 3.3, p.z, 0x4a3024));
-    parts.push(box(along ? 0.22 : win, 0.08, along ? 0.08 : 0.22, p.x, 3.3, p.z, 0x4a3024));
-  }
-  const cols = [0xff3b3b, 0x3bff6a, 0xffd24a, 0x7ab8ff];
-  for (let i = 0; i < 8; i++) {
-    const t = i / 7 - 0.5;
-    const p = offset(cx, cz, facing, w, d, 0.2, t * fw * 0.88);
-    lights.push({ x: p.x, y: snowY * 0.7, z: p.z, c: cols[i % cols.length]! });
-  }
-  return parts;
-}
-
 function instanceOf(model: MeasuredMesh, count: number): InstancedMesh {
   const mesh = new InstancedMesh(model.geometry, model.material, Math.max(1, count));
   mesh.frustumCulled = false;
@@ -413,32 +570,22 @@ function instanceOf(model: MeasuredMesh, count: number): InstancedMesh {
   return mesh;
 }
 
-function placeKenneyHouses(group: Group, town: Town, kit: KenneyKit) {
-  const buckets: House[][] = [[], [], [], []];
-  for (const house of town.houses) buckets[house.id % 4]!.push(house);
+function placeKenneyLightStrings(group: Group, kit: KenneyKit, strings: LightString[]) {
+  if (strings.length === 0) return;
+  const mesh = instanceOf(kit.lights, strings.length);
+  mesh.castShadow = false;
   const q = new Quaternion();
   const p = new Vector3();
-  const s = new Vector3();
+  const s = new Vector3(1.05, 1.05, 1.05);
   const m = new Matrix4();
-  buckets.forEach((list, type) => {
-    if (list.length === 0) return;
-    const model = kit.houses[type]!;
-    const mesh = instanceOf(model, list.length);
-    list.forEach((house, i) => {
-      const w = house.aabb.maxX - house.aabb.minX;
-      const d = house.aabb.maxZ - house.aabb.minZ;
-      const sx = w / Math.max(0.2, model.size.x);
-      const sz = d / Math.max(0.2, model.size.z);
-      const sc = Math.min(sx, sz) * 0.94;
-      p.set((house.aabb.minX + house.aabb.maxX) / 2, 0, (house.aabb.minZ + house.aabb.maxZ) / 2);
-      q.setFromAxisAngle(new Vector3(0, 1, 0), house.facing * (Math.PI / 2) + Math.PI);
-      s.set(sc, sc, sc);
-      m.compose(p, q, s);
-      mesh.setMatrixAt(i, m);
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-    group.add(mesh);
+  strings.forEach((str, i) => {
+    p.set(str.x, str.y, str.z);
+    q.setFromAxisAngle(new Vector3(0, 1, 0), str.yaw);
+    m.compose(p, q, s);
+    mesh.setMatrixAt(i, m);
   });
+  mesh.instanceMatrix.needsUpdate = true;
+  group.add(mesh);
 }
 
 function placeKenneyTrees(group: Group, town: Town, kit: KenneyKit) {
@@ -501,7 +648,7 @@ function makeKenneySnowmen(list: Obstacle[], model: MeasuredMesh): InstancedMesh
   const q = new Quaternion();
   const p = new Vector3();
   const s = new Vector3();
-  const sc = 2.3 / Math.max(0.4, model.size.y);
+  const sc = 1.55 / Math.max(0.4, model.size.y);
   list.forEach((o, i) => {
     p.set((o.aabb.minX + o.aabb.maxX) / 2, 0, (o.aabb.minZ + o.aabb.maxZ) / 2);
     q.setFromAxisAngle(new Vector3(0, 1, 0), i * 0.7);
@@ -543,15 +690,14 @@ function makeSnowmen(list: Obstacle[]): InstancedMesh {
 
 function makeFences(list: Obstacle[]): InstancedMesh {
   const slat = merge([
-    box(0.16, 1.45, 0.16, -0.85, 0.72, 0, FENCE),
-    box(0.16, 1.45, 0.16, 0, 0.72, 0, FENCE),
-    box(0.16, 1.45, 0.16, 0.85, 0.72, 0, FENCE),
-    box(2.05, 0.14, 0.1, 0, 0.78, 0, FENCE),
-    box(2.05, 0.14, 0.1, 0, 1.22, 0, FENCE),
-    box(0.22, 0.12, 0.22, -0.85, 1.5, 0, SNOW),
-    box(0.22, 0.12, 0.22, 0, 1.5, 0, SNOW),
-    box(0.22, 0.12, 0.22, 0.85, 1.5, 0, SNOW),
-    box(2.1, 0.1, 0.16, 0, 1.32, 0, SNOW),
+    box(0.14, 1.25, 0.14, -0.7, 0.62, 0, FENCE),
+    box(0.14, 1.25, 0.14, 0, 0.62, 0, FENCE),
+    box(0.14, 1.25, 0.14, 0.7, 0.62, 0, FENCE),
+    box(1.7, 0.12, 0.08, 0, 0.7, 0, FENCE),
+    box(1.7, 0.12, 0.08, 0, 1.08, 0, FENCE),
+    box(0.18, 0.1, 0.18, -0.7, 1.3, 0, SNOW),
+    box(0.18, 0.1, 0.18, 0, 1.3, 0, SNOW),
+    box(0.18, 0.1, 0.18, 0.7, 1.3, 0, SNOW),
   ]);
   const mesh = new InstancedMesh(slat, new MeshLambertMaterial({ vertexColors: true }), Math.max(1, list.length));
   mesh.castShadow = true;

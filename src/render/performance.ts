@@ -74,6 +74,7 @@ export function createPerformance(renderer: WebGLRenderer) {
   let onFrame: ((now: number) => void) | null = null;
   let onHidden: (() => void) | null = null;
   let onVisible: (() => void) | null = null;
+  let held = false;
   let lastCssW = 0;
   let lastCssH = 0;
 
@@ -125,7 +126,7 @@ export function createPerformance(renderer: WebGLRenderer) {
   }
 
   function startLoop() {
-    if (looping) return;
+    if (held || looping) return;
     looping = true;
     lastStamp = 0;
     fpsWindow = 0;
@@ -137,6 +138,11 @@ export function createPerformance(renderer: WebGLRenderer) {
     looping = false;
     if (raf !== 0) cancelAnimationFrame(raf);
     raf = 0;
+  }
+
+  function holdLoop() {
+    held = true;
+    stopLoop();
   }
 
   document.addEventListener("visibilitychange", () => {
@@ -153,6 +159,10 @@ export function createPerformance(renderer: WebGLRenderer) {
     applySize,
     startLoop,
     stopLoop,
+    holdLoop,
+    isHeld() {
+      return held;
+    },
     isMobile() {
       return isMobile;
     },

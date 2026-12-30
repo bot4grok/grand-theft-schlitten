@@ -37,8 +37,17 @@ export type Town = {
   plaza: { x: number; z: number };
 };
 
-export const HOUSE_COLORS = [0xb23b3b, 0xc9d4e0, 0xd4c4a8, 0x3f6b4e, 0x6a4c8a] as const;
-export const ROOF_COLORS = [0x3b2a2a, 0x5c3a2e, 0x2f3b4c, 0x6b2e2e] as const;
+export const HOUSE_COLORS = [
+  0xc94a4a,
+  0xd5e0ea,
+  0xe2d2b4,
+  0x5d8f6c,
+  0x7e62a0,
+  0xe08948,
+  0x5c82b8,
+  0xa06a48,
+] as const;
+export const ROOF_COLORS = [0x5a3e3e, 0x6e4a38, 0x4a5868, 0x7a3e3e] as const;
 export const TRIM_COLORS = [0xf2efe6, 0xe7d7b5, 0xdfe7ef] as const;
 
 export function blockOrigin(col: number, row: number): { x: number; z: number } {
@@ -126,9 +135,9 @@ export function generateTown(seed: number): Town {
         { x: o.x + BLOCK_SIZE - inset, z: o.z + BLOCK_SIZE - inset, facing: facings[1]![1]! },
       ];
       for (const spot of spots) {
-        const w = rng.float(9.4, 11.6);
-        const d = rng.float(8.2, 10.2);
-        const height = rng.float(6.5, 9.2);
+        const w = rng.float(9.0, 11.2);
+        const d = rng.float(7.6, 9.4);
+        const height = rng.float(4.55, 5.85);
         const aabb = houseAabb(spot.x, spot.z, spot.facing, w, d);
         const { door, zone } = doorAndZone(aabb, spot.facing);
         const hx = (aabb.minX + aabb.maxX) / 2;
@@ -153,8 +162,9 @@ export function generateTown(seed: number): Town {
         });
         walls.push(aabb);
       }
-      scatterFences(rng, o, obstacles, `${col}:${row}`);
-      scatterSnowmen(rng, o, col, row, obstacles);
+      const zones = houses.filter((h) => h.col === col && h.row === row).map((h) => h.zone);
+      scatterFences(rng, o, obstacles, `${col}:${row}`, zones);
+      scatterSnowmen(rng, o, col, row, obstacles, zones);
     }
   }
 
@@ -190,26 +200,41 @@ function addBorder(walls: Aabb[]) {
   walls.push({ minX: e, maxX: e + t, minZ: -e, maxZ: e });
 }
 
-function scatterFences(rng: Rng, o: { x: number; z: number }, obstacles: Obstacle[], tag: string) {
+function aabbOverlap(a: Aabb, b: Aabb, pad = 0): boolean {
+  return a.minX < b.maxX + pad && a.maxX > b.minX - pad && a.minZ < b.maxZ + pad && a.maxZ > b.minZ - pad;
+}
+
+function scatterFences(
+  rng: Rng,
+  o: { x: number; z: number },
+  obstacles: Obstacle[],
+  tag: string,
+  zones: Aabb[],
+) {
   const n = rng.int(2, 4);
-  for (let i = 0; i < n; i++) {
+  const curb = 0.28;
+  const half = 1.15;
+  let placed = 0;
+  for (let attempt = 0; attempt < 18 && placed < n; attempt++) {
     const side = rng.int(0, 3);
-    const along = rng.float(4, BLOCK_SIZE - 4);
+    const along = rng.float(8, BLOCK_SIZE - 8);
     let aabb: Aabb;
     if (side === 0) {
-      const z = o.z - 0.55;
-      aabb = { minX: o.x + along - 2.3, maxX: o.x + along + 2.3, minZ: z - 0.16, maxZ: z + 0.16 };
+      const z = o.z - curb;
+      aabb = { minX: o.x + along - half, maxX: o.x + along + half, minZ: z - 0.14, maxZ: z + 0.14 };
     } else if (side === 1) {
-      const z = o.z + BLOCK_SIZE + 0.55;
-      aabb = { minX: o.x + along - 2.3, maxX: o.x + along + 2.3, minZ: z - 0.16, maxZ: z + 0.16 };
+      const z = o.z + BLOCK_SIZE + curb;
+      aabb = { minX: o.x + along - half, maxX: o.x + along + half, minZ: z - 0.14, maxZ: z + 0.14 };
     } else if (side === 2) {
-      const x = o.x - 0.55;
-      aabb = { minX: x - 0.16, maxX: x + 0.16, minZ: o.z + along - 2.3, maxZ: o.z + along + 2.3 };
+      const x = o.x - curb;
+      aabb = { minX: x - 0.14, maxX: x + 0.14, minZ: o.z + along - half, maxZ: o.z + along + half };
     } else {
-      const x = o.x + BLOCK_SIZE + 0.55;
-      aabb = { minX: x - 0.16, maxX: x + 0.16, minZ: o.z + along - 2.3, maxZ: o.z + along + 2.3 };
+      const x = o.x + BLOCK_SIZE + curb;
+      aabb = { minX: x - 0.14, maxX: x + 0.14, minZ: o.z + along - half, maxZ: o.z + along + half };
     }
-    obstacles.push({ id: `fence:${tag}:${i}`, kind: "fence", aabb, live: true });
+    if (zones.some((z) => aabbOverlap(aabb, z, 1.4))) continue;
+    obstacles.push({ id: `fence:${tag}:${placed}`, kind: "fence", aabb, live: true });
+    placed += 1;
   }
 }
 
@@ -219,13 +244,15 @@ function scatterSnowmen(
   col: number,
   row: number,
   obstacles: Obstacle[],
+  zones: Aabb[],
 ) {
   const n = rng.int(1, 2);
-  for (let i = 0; i < n; i++) {
+  let placed = 0;
+  for (let attempt = 0; attempt < 12 && placed < n; attempt++) {
     const side = rng.int(0, 3);
     let x = o.x + BLOCK_SIZE / 2;
     let z = o.z + BLOCK_SIZE / 2;
-    const curb = 0.95;
+    const curb = 0.52;
     if (side === 0) {
       x = o.x - curb;
       z = o.z + rng.float(5, BLOCK_SIZE - 5);
@@ -240,12 +267,15 @@ function scatterSnowmen(
       x = o.x + rng.float(5, BLOCK_SIZE - 5);
     }
     const r = 0.85;
+    const aabb: Aabb = { minX: x - r, maxX: x + r, minZ: z - r, maxZ: z + r };
+    if (zones.some((zone) => aabbOverlap(aabb, zone, 1.2))) continue;
     obstacles.push({
-      id: `snow:${col}:${row}:${i}`,
+      id: `snow:${col}:${row}:${placed}`,
       kind: "snowman",
-      aabb: { minX: x - r, maxX: x + r, minZ: z - r, maxZ: z + r },
+      aabb,
       live: true,
     });
+    placed += 1;
   }
 }
 

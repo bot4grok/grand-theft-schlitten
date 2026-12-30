@@ -92,7 +92,8 @@ export function createShell(opts: {
   sun.shadow.camera.right = 90;
   sun.shadow.camera.top = 90;
   sun.shadow.camera.bottom = -90;
-  sun.shadow.bias = -0.0004;
+  sun.shadow.bias = -0.0007;
+  sun.shadow.normalBias = 0.04;
   scene.add(sun);
 
   function render() {
@@ -204,7 +205,7 @@ export function createShell(opts: {
         const z = (ob.aabb.minZ + ob.aabb.maxZ) / 2;
         if (ob.kind === "snowman") fx?.shatterSnowman(x, z, car.heading);
         const yaw = ob.aabb.maxZ - ob.aabb.minZ > ob.aabb.maxX - ob.aabb.minX ? 0 : Math.PI / 2;
-        tips.push({ id: ob.id, x, z, yaw, t: 0 });
+        tips.push({ id: ob.id, x, z, yaw, t: ob.kind === "snowman" ? 0.5 : 0 });
       }
     }
     for (const tip of tips) {
@@ -284,7 +285,7 @@ export function createShell(opts: {
     },
     () => {
       lastTime = 0;
-      if (fsm.getState() === "paused") {
+      if (fsm.getState() === "paused" || perf.isHeld()) {
         render();
         return;
       }

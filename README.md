@@ -11,7 +11,7 @@ Spielen: https://bot4grok.github.io/grand-theft-schlitten/
 
 ## Credits
 
-Van, Häuser, verschneite Bäume, der geschmückte Baum, Schneemänner und Geschenke stammen aus [Kenney](https://kenney.nl) Car Kit, City Kit Suburban und Holiday Kit (CC0). Schneedecken, Straßen und FX sind eigenes Low-Poly.
+Van, verschneite Bäume, der geschmückte Baum, Schneemänner, Geschenke und Lichterketten stammen aus [Kenney](https://kenney.nl) Car Kit und Holiday Kit (CC0). Die Holzhäuser mit Satteldach, Schneedecken, Straßen und FX sind eigenes Low-Poly.
 
 ## Entwickeln
 

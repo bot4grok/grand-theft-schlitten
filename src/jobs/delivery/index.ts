@@ -36,13 +36,13 @@ export function createDeliveryJob(scene: Scene, previousId: number | null): JobM
   scene.add(beacon);
 
   const gift = new Mesh(
-    new BoxGeometry(1.2, 0.95, 1.2),
-    new MeshLambertMaterial({ color: 0xff2d4a, emissive: new Color(0x5a0808) }),
+    new BoxGeometry(0.72, 0.58, 0.72),
+    new MeshLambertMaterial({ color: 0xe11d38, emissive: new Color(0x1a0404) }),
   );
-  const ribbon = new Mesh(new BoxGeometry(1.65, 0.28, 0.28), new MeshBasicMaterial({ color: 0xfff36a }));
-  const ribbon2 = new Mesh(new BoxGeometry(0.28, 0.28, 1.65), new MeshBasicMaterial({ color: 0xfff36a }));
-  const bow = new Mesh(new BoxGeometry(0.7, 0.45, 0.45), new MeshBasicMaterial({ color: 0xffe566 }));
-  bow.position.y = 0.72;
+  const ribbon = new Mesh(new BoxGeometry(0.86, 0.12, 0.14), new MeshLambertMaterial({ color: 0xf0d24a }));
+  const ribbon2 = new Mesh(new BoxGeometry(0.14, 0.12, 0.86), new MeshLambertMaterial({ color: 0xf0d24a }));
+  const bow = new Mesh(new BoxGeometry(0.28, 0.16, 0.2), new MeshLambertMaterial({ color: 0xe8c43a }));
+  bow.position.y = 0.38;
   gift.add(ribbon, ribbon2, bow);
   gift.visible = false;
   scene.add(gift);
@@ -128,11 +128,11 @@ export function createDeliveryJob(scene: Scene, previousId: number | null): JobM
       gift.geometry.dispose();
       (gift.material as MeshLambertMaterial).dispose();
       ribbon.geometry.dispose();
-      (ribbon.material as MeshBasicMaterial).dispose();
+      (ribbon.material as MeshLambertMaterial).dispose();
       ribbon2.geometry.dispose();
-      (ribbon2.material as MeshBasicMaterial).dispose();
+      (ribbon2.material as MeshLambertMaterial).dispose();
       bow.geometry.dispose();
-      (bow.material as MeshBasicMaterial).dispose();
+      (bow.material as MeshLambertMaterial).dispose();
     },
   };
 }

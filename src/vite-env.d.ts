@@ -17,6 +17,7 @@ interface Window {
   __GTS_END__?: () => void;
   __GTS_QA__?: {
     start: () => void;
+    stop: () => void;
     keys: (codes: string[]) => void;
     step: (n: number) => void;
     pose: (x: number, z: number, heading: number, speed: number) => void;

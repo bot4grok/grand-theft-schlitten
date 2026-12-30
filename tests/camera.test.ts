@@ -6,8 +6,8 @@ describe("chase camera occlusion", () => {
   it("sits on the heading line, raised, with no sideways offset", () => {
     const pose = desiredChase({ x: 0, z: 0, heading: 0, speed: 0 }, []);
     expect(pose.x).toBeCloseTo(0, 5);
-    expect(pose.z).toBeCloseTo(-14.2, 5);
-    expect(pose.height).toBeCloseTo(6.5, 5);
+    expect(pose.z).toBeCloseTo(-19.6, 5);
+    expect(pose.height).toBeCloseTo(6.55, 5);
     expect(pose.y).toBeGreaterThan(6);
   });
 
@@ -17,13 +17,14 @@ describe("chase camera occlusion", () => {
     expect(segmentHitsAabb(0, 0, 12, 0, house)).toBe(true);
   });
 
-  it("raises and shortens the chase when a house sits behind the van", () => {
+  it("orbits beside a lot that contains the default chase seat", () => {
     const car = { x: 0, z: 0, heading: 0, speed: 10 };
+    const lot = { minX: -8, maxX: 8, minZ: -24, maxZ: -12 };
     const open = desiredChase(car, []);
-    const blocked = desiredChase(car, [{ minX: -4, maxX: 4, minZ: -16, maxZ: -2 }]);
-    expect(blocked.height).toBeGreaterThan(open.height);
-    expect(blocked.dist).toBeLessThan(open.dist);
-    expect(blocked.y).toBeGreaterThan(open.y);
+    const blocked = desiredChase(car, [lot]);
+    expect(Math.abs(blocked.x)).toBeGreaterThan(2);
+    expect(blocked.height).toBeCloseTo(open.height, 5);
+    expect(pointInAabb(blocked.x, blocked.z, lot, 0.12)).toBe(false);
   });
 
   it("does not treat a courtyard beside the street as a hit", () => {

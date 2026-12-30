@@ -50,7 +50,10 @@ function wireQaAndDebug(game: NonNullable<typeof shell>) {
     window.__GTS_QA__ = {
       start() {
         game.start();
-        perf.stopLoop();
+        perf.holdLoop();
+      },
+      stop() {
+        perf.holdLoop();
       },
       keys(codes: string[]) {
         input.blur();
