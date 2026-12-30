@@ -11,14 +11,15 @@ import type { createPerformance } from "../render/performance";
 import { FOG_COLOR } from "../render/renderer";
 import { loadHighScore, saveHighScore } from "../save/highscore";
 import { addTownView, setInstanceTipped, type TownView } from "../town/build-meshes";
-import { cameraHeadingFromLook, screenArrowDeg } from "../render/nav";
+import { createRoadArrows, projectView } from "../render/guidance";
+import { edgeFromView, screenArrowDeg } from "../render/nav";
 import { asWorld, generateTown, type Town } from "../town/generate";
 import { houseNode, nearestNode, nextWaypoint, shortestPath } from "../town/route";
 import type { createOverlay } from "../ui/overlay";
 import { createCar, type CarState } from "../vehicle/car";
 import { updateCar } from "../vehicle/car";
 import { createCarView } from "../vehicle/car-view";
-import { CAMERA_FAR, FOG_FAR, FOG_NEAR } from "./config";
+import { CAMERA_FAR, FOG_FAR, FOG_NEAR, wrapAngle } from "./config";
 import { createFsm } from "./fsm";
 import { createRng, freshSeed, type Rng } from "./random";
 import { applyCrash, applyDelivery, createScoreState, tickTimer, type ScoreState } from "./scoring";
@@ -77,6 +78,7 @@ export function createShell(opts: {
   let tips: Tip[] = [];
   let titleAngle = 0;
   let previousHouse: number | null = null;
+  const roads = createRoadArrows(scene);
 
   scene.background = new Color(FOG_COLOR);
   scene.fog = new Fog(FOG_COLOR, FOG_NEAR, FOG_FAR);
@@ -226,6 +228,8 @@ export function createShell(opts: {
   function updateArrow() {
     if (!car || !town || !job || fsm.getState() !== "playing") {
       overlay.setArrow(0, 0, false);
+      overlay.setEdge(false, 0, 0, 0);
+      roads.sync(0, 0, 0, 0, 0, false);
       return;
     }
     const target = job.target();
@@ -236,11 +240,18 @@ export function createShell(opts: {
       if (h) path = shortestPath(town, from, houseNode(town, h));
     }
     const wp = nextWaypoint(path, car.x, car.z) ?? target;
-    const dx = wp.x - car.x;
-    const dz = wp.z - car.z;
-    const camH = cameraHeadingFromLook(camera.position.x, camera.position.z, car.x, car.z);
-    const deg = screenArrowDeg(camH, dx, dz);
-    overlay.setArrow(deg, Math.hypot(target.x - car.x, target.z - car.z), true);
+    const dist = Math.hypot(target.x - car.x, target.z - car.z);
+    const deg = screenArrowDeg(car.heading, target.x - car.x, target.z - car.z);
+    overlay.setArrow(deg, dist, true);
+    job.update(0, car);
+
+    const view = projectView(camera, target.x, 3.2, target.z);
+    const edge = edgeFromView(view.vx, view.vy, view.vz);
+    if (edge) overlay.setEdge(true, edge.x, edge.y, edge.deg);
+    else overlay.setEdge(false, 0, 0, 0);
+
+    const turn = Math.abs(wrapAngle(Math.atan2(wp.x - car.x, wp.z - car.z) - car.heading));
+    roads.sync(car.x, car.z, car.heading, wp.x, wp.z, dist > 12 && turn < 2.05);
   }
 
   function framePlaying(dt: number) {

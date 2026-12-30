@@ -1,12 +1,15 @@
 import {
   BoxGeometry,
   Color,
+  CylinderGeometry,
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
   Scene,
+  SphereGeometry,
 } from "three";
 import type { Rng } from "../../core/random";
+import { PILLAR_HEIGHT, pillarOpacity } from "../../render/nav";
 import type { House } from "../../town/generate";
 import { pickHouse } from "../../town/route";
 import type { CarState } from "../../vehicle/car";
@@ -30,10 +33,41 @@ export function createDeliveryJob(scene: Scene, previousId: number | null): JobM
   const zone = new Mesh(new BoxGeometry(1, 1, 1), zoneMat);
   zone.visible = false;
   scene.add(zone);
-  const beaconMat = new MeshBasicMaterial({ color: 0xb8ffd4, transparent: true, opacity: 0.28 });
-  const beacon = new Mesh(new BoxGeometry(1, 1, 1), beaconMat);
-  beacon.visible = false;
-  scene.add(beacon);
+
+  const coreMat = new MeshBasicMaterial({
+    color: 0xfff6c8,
+    transparent: true,
+    opacity: 0.92,
+    fog: false,
+    depthWrite: false,
+  });
+  const haloMat = new MeshBasicMaterial({
+    color: 0xffd24a,
+    transparent: true,
+    opacity: 0.42,
+    fog: false,
+    depthWrite: false,
+  });
+  const capMat = new MeshBasicMaterial({
+    color: 0xfff8de,
+    transparent: true,
+    opacity: 0.95,
+    fog: false,
+    depthWrite: false,
+  });
+  const core = new Mesh(new CylinderGeometry(0.22, 0.42, PILLAR_HEIGHT, 10), coreMat);
+  const halo = new Mesh(new CylinderGeometry(0.85, 1.35, PILLAR_HEIGHT, 10), haloMat);
+  const cap = new Mesh(new SphereGeometry(0.85, 12, 10), capMat);
+  core.visible = false;
+  halo.visible = false;
+  cap.visible = false;
+  core.frustumCulled = false;
+  halo.frustumCulled = false;
+  cap.frustumCulled = false;
+  core.renderOrder = 2;
+  halo.renderOrder = 1;
+  cap.renderOrder = 3;
+  scene.add(core, halo, cap);
 
   const gift = new Mesh(
     new BoxGeometry(0.72, 0.58, 0.72),
@@ -46,6 +80,22 @@ export function createDeliveryJob(scene: Scene, previousId: number | null): JobM
   gift.add(ribbon, ribbon2, bow);
   gift.visible = false;
   scene.add(gift);
+
+  function placePillar(zx: number, zz: number) {
+    const y = PILLAR_HEIGHT / 2;
+    core.position.set(zx, y, zz);
+    halo.position.set(zx, y, zz);
+    cap.position.set(zx, PILLAR_HEIGHT + 0.2, zz);
+    core.visible = true;
+    halo.visible = true;
+    cap.visible = true;
+  }
+
+  function hidePillar() {
+    core.visible = false;
+    halo.visible = false;
+    cap.visible = false;
+  }
 
   return {
     id: "delivery",
@@ -61,9 +111,7 @@ export function createDeliveryJob(scene: Scene, previousId: number | null): JobM
       zone.position.set(zx, 0.22, zz);
       zone.scale.set(z.maxX - z.minX, 0.4, z.maxZ - z.minZ);
       zone.visible = true;
-      beacon.position.set(zx, 1.6, zz);
-      beacon.scale.set(1.15, 3.1, 1.15);
-      beacon.visible = true;
+      placePillar(zx, zz);
       flying = null;
       done = false;
     },
@@ -72,7 +120,13 @@ export function createDeliveryJob(scene: Scene, previousId: number | null): JobM
       const pulse = 0.55 + 0.28 * Math.sin(performance.now() / 220);
       zoneMat.opacity = pulse;
       zoneMat.color = new Color().setHSL(0.42, 0.9, 0.58 + 0.12 * Math.sin(performance.now() / 180));
-      beaconMat.opacity = 0.18 + 0.14 * Math.sin(performance.now() / 160);
+      const zx = (house.zone.minX + house.zone.maxX) / 2;
+      const zz = (house.zone.minZ + house.zone.maxZ) / 2;
+      const dist = Math.hypot(car.x - zx, car.z - zz);
+      const fade = pillarOpacity(dist);
+      coreMat.opacity = fade.core;
+      haloMat.opacity = fade.halo;
+      capMat.opacity = 0.22 + fade.core * 0.78;
       if (!flying) {
         const hit = carCircles(car).some((c) => inZone(c.x, c.z, house!));
         if (hit) {
@@ -100,7 +154,7 @@ export function createDeliveryJob(scene: Scene, previousId: number | null): JobM
         done = true;
         gift.visible = false;
         zone.visible = false;
-        beacon.visible = false;
+        hidePillar();
         ctx.celebrate("gift", flying.tx, flying.ty, flying.tz);
         ctx.playSfx("ok");
         ctx.complete({ points: 0, timeBonus: 0, fast: false, pathLength: length });
@@ -118,13 +172,17 @@ export function createDeliveryJob(scene: Scene, previousId: number | null): JobM
     },
     dispose() {
       zone.visible = false;
-      beacon.visible = false;
+      hidePillar();
       gift.visible = false;
-      scene.remove(zone, beacon, gift);
+      scene.remove(zone, core, halo, cap, gift);
       zone.geometry.dispose();
       zoneMat.dispose();
-      beacon.geometry.dispose();
-      beaconMat.dispose();
+      core.geometry.dispose();
+      coreMat.dispose();
+      halo.geometry.dispose();
+      haloMat.dispose();
+      cap.geometry.dispose();
+      capMat.dispose();
       gift.geometry.dispose();
       (gift.material as MeshLambertMaterial).dispose();
       ribbon.geometry.dispose();

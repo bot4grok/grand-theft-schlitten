@@ -51,6 +51,13 @@ describe("HUD arrow", () => {
     expect(screenArrowDeg(Math.PI / 2, 10, 0)).toBeCloseTo(0, 5);
   });
 
+  it("points down when the target is behind the camera look", () => {
+    expect(Math.abs(screenArrowDeg(0, 0, -10))).toBeCloseTo(180, 5);
+    const flipped = ((screenArrowDeg(Math.PI, 0, 10) % 360) + 360) % 360;
+    expect(flipped).toBeGreaterThan(170);
+    expect(flipped).toBeLessThan(190);
+  });
+
   it("derives camera heading from look-at", () => {
     expect(cameraHeadingFromLook(0, 0, 0, 8)).toBeCloseTo(0, 5);
     expect(cameraHeadingFromLook(0, 0, 8, 0)).toBeCloseTo(Math.PI / 2, 5);
