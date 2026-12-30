@@ -11,9 +11,9 @@ import type { createPerformance } from "../render/performance";
 import { FOG_COLOR } from "../render/renderer";
 import { loadHighScore, saveHighScore } from "../save/highscore";
 import { addTownView, setInstanceTipped, type TownView } from "../town/build-meshes";
-import { cameraHeadingFromLook, screenArrowDeg } from "../render/nav";
+import { projectView } from "../render/guidance";
+import { edgeFromView, viewArrowDeg } from "../render/nav";
 import { asWorld, generateTown, type Town } from "../town/generate";
-import { houseNode, nearestNode, nextWaypoint, shortestPath } from "../town/route";
 import type { createOverlay } from "../ui/overlay";
 import { createCar, type CarState } from "../vehicle/car";
 import { updateCar } from "../vehicle/car";
@@ -226,21 +226,19 @@ export function createShell(opts: {
   function updateArrow() {
     if (!car || !town || !job || fsm.getState() !== "playing") {
       overlay.setArrow(0, 0, false);
+      overlay.setEdge(false, 0, 0, 0);
       return;
     }
     const target = job.target();
-    const from = nearestNode(town, car.x, car.z);
-    let path = shortestPath(town, from, nearestNode(town, target.x, target.z));
-    if (job.houseId() !== null) {
-      const h = town.houses.find((x) => x.id === job!.houseId());
-      if (h) path = shortestPath(town, from, houseNode(town, h));
-    }
-    const wp = nextWaypoint(path, car.x, car.z) ?? target;
-    const dx = wp.x - car.x;
-    const dz = wp.z - car.z;
-    const camH = cameraHeadingFromLook(camera.position.x, camera.position.z, car.x, car.z);
-    const deg = screenArrowDeg(camH, dx, dz);
-    overlay.setArrow(deg, Math.hypot(target.x - car.x, target.z - car.z), true);
+    const dist = Math.hypot(target.x - car.x, target.z - car.z);
+    const view = projectView(camera, target.x, 3.2, target.z);
+    const deg = viewArrowDeg(view.vx, view.vz);
+    overlay.setArrow(deg, dist, true);
+    job.update(0, car);
+
+    const edge = edgeFromView(view.vx, view.vy, view.vz);
+    if (edge) overlay.setEdge(true, edge.x, edge.y, edge.deg);
+    else overlay.setEdge(false, 0, 0, 0);
   }
 
   function framePlaying(dt: number) {

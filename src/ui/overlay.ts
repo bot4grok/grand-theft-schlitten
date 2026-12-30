@@ -31,10 +31,20 @@ export function createOverlay(root: HTMLElement, handlers: OverlayHandlers) {
     <div class="combo" data-combo hidden>×1</div>
     <div class="toast" data-toast hidden></div>
     <div class="nav" data-nav hidden>
-      <svg class="arrow" viewBox="0 0 64 64" aria-hidden="true">
-        <polygon points="32,4 54,54 32,42 10,54" stroke="#2a1a12" stroke-width="4" stroke-linejoin="round" />
+      <div class="nav-compass">
+        <div class="arrow-slot">
+          <svg class="arrow" viewBox="0 0 64 64" aria-hidden="true">
+            <polygon points="32,2 58,58 32,44 6,58" stroke="#1a1020" stroke-width="4" stroke-linejoin="round" />
+          </svg>
+        </div>
+        <span class="nav-label">Ziel</span>
+        <span data-dist>0 m</span>
+      </div>
+    </div>
+    <div class="edge" data-edge hidden>
+      <svg class="edge-arrow" viewBox="0 0 64 64" aria-hidden="true">
+        <polygon points="32,2 58,58 32,44 6,58" stroke="#1a1020" stroke-width="4" stroke-linejoin="round" />
       </svg>
-      <span data-dist>0 m</span>
     </div>
     <div class="touch-hints" data-touch hidden>
       <div class="touch-half left"><span>◀ Lenken</span></div>
@@ -70,6 +80,8 @@ export function createOverlay(root: HTMLElement, handlers: OverlayHandlers) {
   const nav = root.querySelector("[data-nav]") as HTMLElement;
   const arrow = root.querySelector(".arrow") as HTMLElement;
   const distEl = root.querySelector("[data-dist]") as HTMLElement;
+  const edge = root.querySelector("[data-edge]") as HTMLElement;
+  const edgeArrow = root.querySelector(".edge-arrow") as HTMLElement;
   const timeEl = root.querySelector("[data-time]") as HTMLElement;
   const scoreEl = root.querySelector("[data-score]") as HTMLElement;
   const highEl = root.querySelector("[data-highscore]") as HTMLElement;
@@ -93,6 +105,7 @@ export function createOverlay(root: HTMLElement, handlers: OverlayHandlers) {
     if (!playing) {
       comboEl.hidden = true;
       touchEl.hidden = true;
+      edge.hidden = true;
       window.clearTimeout(touchTimer);
     }
     if (name !== "playing") screens[name].classList.add("active");
@@ -150,10 +163,22 @@ export function createOverlay(root: HTMLElement, handlers: OverlayHandlers) {
     },
     setArrow(deg: number, meters: number, visible: boolean) {
       nav.hidden = !visible;
-      if (!visible) return;
+      if (!visible) {
+        edge.hidden = true;
+        return;
+      }
       arrow.style.setProperty("--dir", `${deg}deg`);
       arrow.classList.toggle("near", meters < 14);
+      const a = ((deg % 360) + 360) % 360;
+      arrow.classList.toggle("behind", a > 120 && a < 240);
       distEl.textContent = `${Math.max(0, Math.round(meters))} m`;
+    },
+    setEdge(visible: boolean, x01: number, y01: number, deg: number) {
+      edge.hidden = !visible;
+      if (!visible) return;
+      edge.style.left = `${x01 * 100}%`;
+      edge.style.top = `${y01 * 100}%`;
+      edgeArrow.style.setProperty("--dir", `${deg}deg`);
     },
     toast(text: string) {
       toastEl.hidden = false;
