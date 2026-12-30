@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BLOCK_SIZE, CAR_RADIUS, GRID_SIZE, STREET_WIDTH } from "../src/core/config";
 import { circleHitsAabb } from "../src/town/collision";
-import { cabinMetrics, lampPositions } from "../src/town/build-meshes";
+import { cabinMetrics, lampPositions, roofSlopeSamples } from "../src/town/build-meshes";
 import { blockOrigin, generateTown } from "../src/town/generate";
 import { hopCount, houseNode, pickHouse, shortestPath } from "../src/town/route";
 
@@ -103,6 +103,18 @@ describe("town generator", () => {
     expect(colors.size).toBeGreaterThan(3);
   });
 
+  it("keeps the ridge as the highest point on every facing", () => {
+    const town = generateTown(42);
+    const seen = new Set<number>();
+    for (const house of town.houses) {
+      seen.add(house.facing);
+      for (const slope of roofSlopeSamples(house)) {
+        expect(slope.innerY, `facing ${house.facing} house ${house.id}`).toBeGreaterThan(slope.outerY + 0.8);
+      }
+    }
+    expect(seen).toEqual(new Set([0, 1, 2, 3]));
+  });
+
   it("puts snowmen on the curb, not in the driving lane", () => {
     const town = generateTown(42);
     const snowmen = town.obstacles.filter((o) => o.kind === "snowman");
@@ -132,6 +144,15 @@ describe("town generator", () => {
     const town = generateTown(42);
     expect(Math.abs(town.plaza.x - town.spawn.x)).toBeLessThan(STREET_WIDTH + 6);
     expect(Math.abs(town.plaza.z - town.spawn.z)).toBeLessThan(BLOCK_SIZE + STREET_WIDTH);
+    for (const house of town.houses) {
+      const pad = 3.2;
+      const hit =
+        town.plaza.x > house.aabb.minX - pad &&
+        town.plaza.x < house.aabb.maxX + pad &&
+        town.plaza.z > house.aabb.minZ - pad &&
+        town.plaza.z < house.aabb.maxZ + pad;
+      expect(hit, `plaza inside house ${house.id}`).toBe(false);
+    }
   });
 
   it("keeps roadside fences and snowmen out of delivery parking zones", () => {

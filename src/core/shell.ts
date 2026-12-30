@@ -205,7 +205,7 @@ export function createShell(opts: {
         const z = (ob.aabb.minZ + ob.aabb.maxZ) / 2;
         if (ob.kind === "snowman") fx?.shatterSnowman(x, z, car.heading);
         const yaw = ob.aabb.maxZ - ob.aabb.minZ > ob.aabb.maxX - ob.aabb.minX ? 0 : Math.PI / 2;
-        tips.push({ id: ob.id, x, z, yaw, t: ob.kind === "snowman" ? 0.5 : 0 });
+        tips.push({ id: ob.id, x, z, yaw, t: ob.kind === "snowman" ? 2 : 0 });
       }
     }
     for (const tip of tips) {

@@ -30,15 +30,15 @@ export function shatterOffsets(count: number, heading = 0): BurstBit[] {
   const sx = -hz;
   const sz = hx;
   for (let i = 0; i < count; i++) {
-    const side = (i % 2 === 0 ? 1 : -1) * (0.85 + (i % 3) * 0.25);
-    const fwd = 0.9 + (i % 3) * 0.2;
+    const side = (i % 2 === 0 ? 1 : -1) * (3.1 + (i % 3) * 0.7);
+    const fwd = 2.2 + (i % 3) * 0.45;
     bits.push({
       vx: hx * fwd + sx * side,
-      vy: 1.8 + (i % 2) * 0.4,
+      vy: 7.2 + (i % 2) * 1.6,
       vz: hz * fwd + sz * side,
-      s: 0.88 + (i % 3) * 0.1,
-      gravity: -8,
-      decay: 0.18,
+      s: 1.15 + (i % 3) * 0.18,
+      gravity: -11,
+      decay: 0.32,
     });
   }
   return bits;
@@ -51,20 +51,20 @@ export function hatScarfOffsets(heading = 0): BurstBit[] {
   const sz = hx;
   return [
     {
-      vx: hx * 0.7 + sx * 0.85,
-      vy: 2.2,
-      vz: hz * 0.7 + sz * 0.85,
-      s: 1.05,
-      gravity: -7,
-      decay: 0.14,
+      vx: hx * 1.8 + sx * 3.4,
+      vy: 8.4,
+      vz: hz * 1.8 + sz * 3.4,
+      s: 1.35,
+      gravity: -10,
+      decay: 0.28,
     },
     {
-      vx: hx * 0.55 - sx * 0.95,
-      vy: 1.8,
-      vz: hz * 0.55 - sz * 0.95,
-      s: 0.92,
-      gravity: -6.5,
-      decay: 0.16,
+      vx: hx * 1.4 - sx * 3.6,
+      vy: 7.2,
+      vz: hz * 1.4 - sz * 3.6,
+      s: 1.2,
+      gravity: -9.5,
+      decay: 0.3,
     },
   ];
 }

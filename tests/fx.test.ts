@@ -32,20 +32,24 @@ describe("cheap burst layouts", () => {
   });
 
   it("snowman shards fly forward and sideways so they clear the van", () => {
-    const bits = shatterOffsets(8, 0);
-    expect(bits).toHaveLength(8);
-    expect(bits.every((b) => b.vz > 0.8)).toBe(true);
-    expect(bits.some((b) => b.vx > 0.8)).toBe(true);
-    expect(bits.some((b) => b.vx < -0.8)).toBe(true);
+    const bits = shatterOffsets(10, 0);
+    expect(bits).toHaveLength(10);
+    expect(bits.every((b) => b.vz > 1.5)).toBe(true);
+    expect(bits.some((b) => b.vx > 2)).toBe(true);
+    expect(bits.some((b) => b.vx < -2)).toBe(true);
+    expect(bits.every((b) => b.vy > 6)).toBe(true);
     expect(bits.every((b) => b.gravity < 0)).toBe(true);
-    expect(bits.every((b) => b.s < 1.15)).toBe(true);
-    expect(bits.every((b) => b.s > 0.7)).toBe(true);
+    expect(bits.every((b) => b.s < 1.7)).toBe(true);
+    expect(bits.every((b) => b.s > 1)).toBe(true);
   });
 
-  it("includes a hat and scarf that stay smaller than the old orange blobs", () => {
+  it("includes a hat and scarf thrown up and outward", () => {
     const bits = hatScarfOffsets(0);
     expect(bits).toHaveLength(2);
-    expect(bits.every((b) => b.s < 1.2)).toBe(true);
-    expect(bits.every((b) => b.vz > 0.4)).toBe(true);
+    expect(bits.every((b) => b.s < 1.5)).toBe(true);
+    expect(bits.every((b) => b.s > 1)).toBe(true);
+    expect(bits.every((b) => b.vy > 6)).toBe(true);
+    expect(bits.some((b) => b.vx > 2)).toBe(true);
+    expect(bits.some((b) => b.vx < -2)).toBe(true);
   });
 });

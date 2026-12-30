@@ -63,18 +63,25 @@ export function createFx(scene: Scene, chimneys: { x: number; y: number; z: numb
   const p = new Vector3();
   const s = new Vector3();
 
-  const FLAKES = 360;
-  const flakeMat = new MeshBasicMaterial({ map: snowTex, transparent: true, depthWrite: false });
-  const snow = new InstancedMesh(new PlaneGeometry(0.62, 0.62), flakeMat, FLAKES);
+  const FLAKES = 560;
+  const flakeMat = new MeshBasicMaterial({
+    map: snowTex,
+    color: 0xffffff,
+    transparent: true,
+    depthWrite: false,
+    opacity: 0.92,
+  });
+  const snow = new InstancedMesh(new PlaneGeometry(0.48, 0.48), flakeMat, FLAKES);
+  snow.frustumCulled = false;
   const flakePos: { x: number; y: number; z: number; sc: number; v: number }[] = [];
   const e = townExtent() * 0.7;
   for (let i = 0; i < FLAKES; i++) {
     flakePos.push({
       x: (Math.random() - 0.5) * e * 2,
-      y: Math.random() * 28,
+      y: Math.random() * 22,
       z: (Math.random() - 0.5) * e * 2,
-      sc: 0.85 + Math.random() * 1.1,
-      v: 1.1 + Math.random() * 1.4,
+      sc: 0.7 + Math.random() * 0.65,
+      v: 2.6 + Math.random() * 1.6,
     });
   }
   scene.add(snow);
@@ -134,18 +141,18 @@ export function createFx(scene: Scene, chimneys: { x: number; y: number; z: numb
   puffMesh.frustumCulled = false;
   scene.add(puffMesh);
 
-  const chunkMat = new MeshLambertMaterial({ color: 0x9aafc4, emissive: new Color(0x2a3848) });
-  chunkMat.emissiveIntensity = 0.28;
-  const chunkMesh = new InstancedMesh(new SphereGeometry(0.48, 8, 6), chunkMat, PARTICLE_POOL);
+  const chunkMat = new MeshLambertMaterial({ color: 0xf4f8fc, emissive: new Color(0x6a7380) });
+  chunkMat.emissiveIntensity = 0.16;
+  const chunkMesh = new InstancedMesh(new SphereGeometry(0.62, 8, 6), chunkMat, PARTICLE_POOL);
   chunkMesh.instanceMatrix.setUsage(DynamicDrawUsage);
   chunkMesh.castShadow = true;
   chunkMesh.frustumCulled = false;
   scene.add(chunkMesh);
 
-  const hatGeo = new BoxGeometry(0.82, 0.32, 0.82);
-  const scarfGeo = new BoxGeometry(1.05, 0.18, 0.28);
-  const hatMesh = new InstancedMesh(hatGeo, new MeshLambertMaterial({ color: 0x141414 }), 4);
-  const scarfMesh = new InstancedMesh(scarfGeo, new MeshLambertMaterial({ color: 0xc62828 }), 4);
+  const hatGeo = new BoxGeometry(1.15, 0.42, 1.15);
+  const scarfGeo = new BoxGeometry(1.45, 0.26, 0.4);
+  const hatMesh = new InstancedMesh(hatGeo, new MeshLambertMaterial({ color: 0x111111 }), 4);
+  const scarfMesh = new InstancedMesh(scarfGeo, new MeshLambertMaterial({ color: 0xe53935 }), 4);
   hatMesh.instanceMatrix.setUsage(DynamicDrawUsage);
   scarfMesh.instanceMatrix.setUsage(DynamicDrawUsage);
   hatMesh.frustumCulled = false;
@@ -217,11 +224,15 @@ export function createFx(scene: Scene, chimneys: { x: number; y: number; z: numb
       for (const bit of burstOffsets(8)) spawn("puff", x, y, z, bit);
     },
     shatterSnowman(x: number, z: number, heading = 0) {
-      for (const bit of shatterOffsets(8, heading)) spawn("chunk", x, 1.05, z, bit);
+      const hx = Math.sin(heading);
+      const hz = Math.cos(heading);
+      const sx = -hz;
+      const sz = hx;
+      for (const bit of shatterOffsets(10, heading)) spawn("chunk", x, 1.15, z, bit);
       const [hat, scarf] = hatScarfOffsets(heading);
-      if (hat) spawn("hat", x, 1.55, z, hat);
-      if (scarf) spawn("scarf", x, 1.25, z, scarf);
-      for (const bit of burstOffsets(6)) spawn("puff", x, 1.1, z, bit);
+      if (hat) spawn("hat", x + sx * 1.9, 2.15, z + sz * 1.9, hat);
+      if (scarf) spawn("scarf", x - sx * 1.9, 1.55, z - sz * 1.9, scarf);
+      for (const bit of burstOffsets(4)) spawn("puff", x, 1.2, z, bit);
     },
     doorGlow(x: number, y: number, z: number) {
       glowLife = 1;
@@ -240,9 +251,9 @@ export function createFx(scene: Scene, chimneys: { x: number; y: number; z: numb
         f.y -= f.v * dt;
         f.x += Math.sin(f.y * 0.4 + i) * 0.35 * dt;
         if (f.y < 0) {
-          f.y = 22 + Math.random() * 8;
-          f.x = camera.position.x + (Math.random() - 0.5) * 70;
-          f.z = camera.position.z + (Math.random() - 0.5) * 70;
+          f.y = 16 + Math.random() * 8;
+          f.x = camera.position.x + (Math.random() - 0.5) * 42;
+          f.z = camera.position.z + (Math.random() - 0.5) * 42;
         }
         dummy.compose(p.set(f.x, f.y, f.z), billboard, s.set(f.sc, f.sc, f.sc));
         snow.setMatrixAt(i, dummy);
@@ -354,7 +365,7 @@ export function createFx(scene: Scene, chimneys: { x: number; y: number; z: numb
           bit.vx *= 0.7;
           bit.vz *= 0.7;
         }
-        const fade = bit.kind === "puff" ? Math.max(0, bit.life) : 0.62 + 0.38 * Math.max(0, bit.life);
+        const fade = bit.kind === "puff" ? Math.max(0, bit.life) : 0.82 + 0.18 * Math.max(0, bit.life);
         const sc = bit.s * fade;
         const spin = q.setFromAxisAngle(new Vector3(1, 1, 0).normalize(), (1 - bit.life) * 8);
         dummy.compose(p.set(bit.x, bit.y, bit.z), spin, s.set(sc, sc, sc));

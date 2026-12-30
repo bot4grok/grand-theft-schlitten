@@ -187,7 +187,7 @@ export function generateTown(seed: number): Town {
     obstacles,
     nodes,
     spawn: { x: south.x, z: south.z + 2, heading: Math.PI },
-    plaza: { x: firstBlock.x + BLOCK_SIZE - 2.8, z: firstBlock.z + BLOCK_SIZE / 2 },
+    plaza: { x: firstBlock.x + BLOCK_SIZE + 1.35, z: firstBlock.z + BLOCK_SIZE / 2 },
   };
 }
 

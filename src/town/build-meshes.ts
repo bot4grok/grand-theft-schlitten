@@ -104,6 +104,62 @@ function merge(parts: BufferGeometry[]): BufferGeometry {
   return merged;
 }
 
+/** After yaw, +pitch raises the +Z local edge. Along-Z roofs need the opposite sign so the ridge stays the peak. */
+export function roofPitchX(alongZ: boolean, side: 1 | -1, pitch: number): number {
+  return (alongZ ? -side : side) * pitch;
+}
+
+export function roofSlopeSamples(house: House): { innerY: number; outerY: number }[] {
+  const { height } = house;
+  const m = cabinMetrics(house);
+  const { cx, cz, alongZ, ridge, peak } = m;
+  const overhang = 0.22;
+  const spanHalf = m.span / 2;
+  const run = spanHalf + overhang;
+  const pitch = Math.atan2(peak, run);
+  const slopeLen = Math.hypot(run, peak);
+  const yaw = alongZ ? -Math.PI / 2 : 0;
+  const midY = height + peak / 2;
+  const samples: { innerY: number; outerY: number }[] = [];
+  for (const side of [-1, 1] as const) {
+    const pitchX = roofPitchX(alongZ, side, pitch);
+    const geo = alongZ
+      ? roofPlane(ridge + overhang * 2, slopeLen, 0.14, cx + side * (run / 2), midY, cz, pitchX, yaw, 0)
+      : roofPlane(ridge + overhang * 2, slopeLen, 0.14, cx, midY, cz + side * (run / 2), pitchX, yaw, 0);
+    const pos = geo.attributes.position!;
+    const dist: number[] = [];
+    const ys: number[] = [];
+    let minD = Infinity;
+    let maxD = -Infinity;
+    for (let i = 0; i < pos.count; i++) {
+      const d = alongZ ? Math.abs(pos.getX(i) - cx) : Math.abs(pos.getZ(i) - cz);
+      dist.push(d);
+      ys.push(pos.getY(i));
+      minD = Math.min(minD, d);
+      maxD = Math.max(maxD, d);
+    }
+    const innerCut = minD + (maxD - minD) * 0.22;
+    const outerCut = maxD - (maxD - minD) * 0.22;
+    let innerSum = 0;
+    let innerN = 0;
+    let outerSum = 0;
+    let outerN = 0;
+    for (let i = 0; i < dist.length; i++) {
+      if (dist[i]! <= innerCut) {
+        innerSum += ys[i]!;
+        innerN += 1;
+      }
+      if (dist[i]! >= outerCut) {
+        outerSum += ys[i]!;
+        outerN += 1;
+      }
+    }
+    samples.push({ innerY: innerSum / Math.max(1, innerN), outerY: outerSum / Math.max(1, outerN) });
+    geo.dispose();
+  }
+  return samples;
+}
+
 function roofPlane(
   ridgeLen: number,
   slopeLen: number,
@@ -196,8 +252,8 @@ function houseParts(
   const midY = height + peak / 2;
 
   for (const side of [-1, 1] as const) {
-    const pitchX = side * pitch;
-    const snowPitchX = side * snowPitch;
+    const pitchX = roofPitchX(alongZ, side, pitch);
+    const snowPitchX = roofPitchX(alongZ, side, snowPitch);
     if (alongZ) {
       parts.push(roofPlane(ridge + overhang * 2, slopeLen, 0.14, cx + side * run / 2, midY, cz, pitchX, yaw, roof));
       parts.push(roofPlane(
@@ -632,7 +688,7 @@ function placeKenneyTrees(group: Group, town: Town, kit: KenneyKit) {
     group.add(mesh);
   });
   const dec = instanceOf(kit.decoratedTree, 1);
-  const plazaScale = 7.4 / Math.max(0.4, kit.decoratedTree.size.y);
+  const plazaScale = 4.6 / Math.max(0.4, kit.decoratedTree.size.y);
   p.set(town.plaza.x, 0, town.plaza.z);
   q.identity();
   s.set(plazaScale, plazaScale, plazaScale);
