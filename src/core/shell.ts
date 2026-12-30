@@ -1,5 +1,6 @@
 import type { PerspectiveCamera, Scene, WebGLRenderer } from "three";
 import { Color, DirectionalLight, Fog, HemisphereLight } from "three";
+import type { KenneyKit } from "../assets/kenney";
 import { createSfx } from "../audio/sfx";
 import { createInput, type DriveInput } from "../input/input";
 import { createJob } from "../jobs/registry";
@@ -9,7 +10,7 @@ import { createFx } from "../render/fx";
 import type { createPerformance } from "../render/performance";
 import { FOG_COLOR } from "../render/renderer";
 import { loadHighScore, saveHighScore } from "../save/highscore";
-import { addTownView, setInstanceHidden, setInstanceTipped, type TownView } from "../town/build-meshes";
+import { addTownView, setInstanceTipped, type TownView } from "../town/build-meshes";
 import { cameraHeadingFromLook, screenArrowDeg } from "../render/nav";
 import { asWorld, generateTown, type Town } from "../town/generate";
 import { houseNode, nearestNode, nextWaypoint, shortestPath } from "../town/route";
@@ -55,6 +56,7 @@ export function createShell(opts: {
   input: ReturnType<typeof createInput>;
   composer?: Composer;
   seed?: number | null;
+  kit?: KenneyKit;
   onRendered?: () => void;
 }) {
   const { renderer, scene, camera, overlay, perf, input } = opts;
@@ -78,10 +80,10 @@ export function createShell(opts: {
 
   scene.background = new Color(FOG_COLOR);
   scene.fog = new Fog(FOG_COLOR, FOG_NEAR, FOG_FAR);
-  const hemi = new HemisphereLight(0xc9dbf2, 0x3a4450, 0.7);
+  const hemi = new HemisphereLight(0xc8d6ff, 0x4a3020, 0.98);
   scene.add(hemi);
-  const sun = new DirectionalLight(0xffe6c4, 1.15);
-  sun.position.set(48, 70, 28);
+  const sun = new DirectionalLight(0xffc090, 1.38);
+  sun.position.set(32, 26, 18);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.camera.near = 10;
@@ -90,7 +92,8 @@ export function createShell(opts: {
   sun.shadow.camera.right = 90;
   sun.shadow.camera.top = 90;
   sun.shadow.camera.bottom = -90;
-  sun.shadow.bias = -0.0004;
+  sun.shadow.bias = -0.0007;
+  sun.shadow.normalBias = 0.04;
   scene.add(sun);
 
   function render() {
@@ -140,7 +143,7 @@ export function createShell(opts: {
     disposeRound();
     rng = createRng(opts.seed ?? 20261229);
     town = generateTown(rng.seed);
-    view = addTownView(scene, town);
+    view = addTownView(scene, town, opts.kit);
     fx = createFx(scene, view.chimneys);
     overlay.showTitle(loadHighScore());
     titleAngle = 0;
@@ -151,10 +154,10 @@ export function createShell(opts: {
     disposeRound();
     rng = createRng(opts.seed ?? freshSeed());
     town = generateTown(rng.seed);
-    view = addTownView(scene, town);
+    view = addTownView(scene, town, opts.kit);
     fx = createFx(scene, view.chimneys);
     car = createCar(town.spawn.x, town.spawn.z, town.spawn.heading);
-    carView = createCarView(scene);
+    carView = createCarView(scene, opts.kit);
     carView.sync(car);
     snapChaseCamera(camera, car, town.walls);
     score = createScoreState();
@@ -200,14 +203,9 @@ export function createShell(opts: {
         overlay.toast(ob.kind === "snowman" ? `−${penalty}s Schneemann` : `−${penalty}s Zaun`);
         const x = (ob.aabb.minX + ob.aabb.maxX) / 2;
         const z = (ob.aabb.minZ + ob.aabb.maxZ) / 2;
-        if (ob.kind === "snowman") {
-          fx?.shatterSnowman(x, z);
-          const rec = view.obstacleIndex.get(ob.id);
-          if (rec) setInstanceHidden(rec.mesh, rec.index);
-        } else {
-          const yaw = ob.aabb.maxZ - ob.aabb.minZ > ob.aabb.maxX - ob.aabb.minX ? 0 : Math.PI / 2;
-          tips.push({ id: ob.id, x, z, yaw, t: 0 });
-        }
+        if (ob.kind === "snowman") fx?.shatterSnowman(x, z, car.heading);
+        const yaw = ob.aabb.maxZ - ob.aabb.minZ > ob.aabb.maxX - ob.aabb.minX ? 0 : Math.PI / 2;
+        tips.push({ id: ob.id, x, z, yaw, t: ob.kind === "snowman" ? 2 : 0 });
       }
     }
     for (const tip of tips) {
@@ -287,7 +285,7 @@ export function createShell(opts: {
     },
     () => {
       lastTime = 0;
-      if (fsm.getState() === "paused") {
+      if (fsm.getState() === "paused" || perf.isHeld()) {
         render();
         return;
       }
@@ -345,6 +343,45 @@ export function createShell(opts: {
     },
     getSeed() {
       return rng.seed;
+    },
+    getCar() {
+      return car;
+    },
+    getTown() {
+      return town;
+    },
+    getJob() {
+      return job;
+    },
+    qaPose(x: number, z: number, heading: number, speed: number) {
+      if (!car || !town) return;
+      car.x = x;
+      car.z = z;
+      car.heading = heading;
+      car.speed = speed;
+      car.vx = Math.sin(heading) * speed;
+      car.vz = Math.cos(heading) * speed;
+      car.steer = 0;
+      car.queuedDeg = 0;
+      car.shake = 0;
+      snapChaseCamera(camera, car, town.walls);
+      carView?.sync(car);
+      updateArrow();
+      render();
+    },
+    qaStep(n: number) {
+      for (let i = 0; i < n; i++) {
+        step(FIXED_DT);
+        if (car && town) updateChaseCamera(camera, car, town.walls, FIXED_DT);
+        fx?.update(FIXED_DT, fsm.getState() === "playing" ? car : null, camera);
+        if (view) fx?.pulseLights(view.lights, simTime);
+      }
+      if (car) {
+        carView?.sync(car);
+        overlay.setHud(score.timeLeft, score.score, score.combo);
+        updateArrow();
+      }
+      render();
     },
     endRound,
   };

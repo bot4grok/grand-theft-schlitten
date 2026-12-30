@@ -8,6 +8,7 @@ import {
   CAR_REVERSE_SPEED,
   CAR_SLIP,
   CAR_STEER,
+  CAR_STEER_SMOOTH,
   IMPULSE_DEG,
   IMPULSE_TIME,
   MAX_QUEUED_DEG,
@@ -26,11 +27,13 @@ export type CarState = {
   vx: number;
   vz: number;
   queuedDeg: number;
+  steer: number;
   roll: number;
   bounce: number;
   bounceVel: number;
   wheel: number;
   shake: number;
+  turnRate: number;
 };
 
 export function createCar(x: number, z: number, heading: number): CarState {
@@ -42,11 +45,13 @@ export function createCar(x: number, z: number, heading: number): CarState {
     vx: 0,
     vz: 0,
     queuedDeg: 0,
+    steer: 0,
     roll: 0,
     bounce: 0,
     bounceVel: 0,
     wheel: 0,
     shake: 0,
+    turnRate: 0,
   };
 }
 
@@ -77,13 +82,22 @@ export function updateCar(car: CarState, dt: number, input: DriveInput, world: C
   }
   car.speed = clamp(car.speed, -CAR_REVERSE_SPEED, CAR_MAX_SPEED);
 
+  car.steer = lerpVis(car.steer, input.steer, dt, CAR_STEER_SMOOTH);
+
   const moving = Math.abs(car.speed) > 0.35;
   if (moving) {
     const steerSign = car.speed < 0 ? -1 : 1;
-    car.heading = wrapAngle(car.heading - input.steer * CAR_STEER * steerSign * dt);
-    if (car.queuedDeg !== 0) {
-      const maxDeg = (IMPULSE_DEG / IMPULSE_TIME) * dt;
-      const step = clamp(car.queuedDeg, -maxDeg, maxDeg);
+    car.heading = wrapAngle(car.heading - car.steer * CAR_STEER * steerSign * dt);
+    const maxRate = IMPULSE_DEG / IMPULSE_TIME;
+    const targetRate =
+      car.queuedDeg === 0 ? 0 : Math.sign(car.queuedDeg) * Math.min(Math.abs(car.queuedDeg) / 0.22, maxRate);
+    car.turnRate += (targetRate - car.turnRate) * (1 - Math.exp(-9 * dt));
+    let step = car.turnRate * dt;
+    if (Math.abs(step) > Math.abs(car.queuedDeg) || car.queuedDeg === 0) {
+      step = car.queuedDeg;
+      car.turnRate = 0;
+    }
+    if (step !== 0) {
       car.heading = wrapAngle(car.heading + (step * Math.PI) / 180);
       car.queuedDeg -= step;
     }
@@ -101,20 +115,20 @@ export function updateCar(car: CarState, dt: number, input: DriveInput, world: C
 
   const hit = resolveCar(car, CAR_RADIUS, CAR_AXLE, world);
   if (hit.hitWall) {
-    car.speed *= 0.72;
-    car.vx *= 0.72;
-    car.vz *= 0.72;
-    car.bounceVel = 2.4;
-    car.shake = Math.min(1, car.shake + 0.85);
+    car.speed *= 0.82;
+    car.vx *= 0.82;
+    car.vz *= 0.82;
+    car.bounceVel = 1.1;
+    car.shake = Math.min(0.35, car.shake + 0.12);
   }
 
-  const steerAmount = moving ? input.steer + Math.sign(car.queuedDeg) * 0.6 : 0;
-  car.roll = lerpVis(car.roll, -steerAmount * 0.18, dt, 8);
-  car.bounceVel += -car.bounce * 42 * dt;
-  car.bounceVel *= Math.exp(-8 * dt);
+  const steerAmount = moving ? car.steer + Math.sign(car.queuedDeg) * 0.35 : 0;
+  car.roll = lerpVis(car.roll, -steerAmount * 0.12, dt, 5);
+  car.bounceVel += -car.bounce * 28 * dt;
+  car.bounceVel *= Math.exp(-7 * dt);
   car.bounce += car.bounceVel * dt;
-  car.wheel += car.speed * dt * 0.9;
-  car.shake *= Math.exp(-4.2 * dt);
+  car.wheel += car.speed * dt * 0.95;
+  car.shake *= Math.exp(-5.5 * dt);
 
   return hit;
 }

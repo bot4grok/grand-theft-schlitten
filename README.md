@@ -7,7 +7,11 @@ Spielen: https://bot4grok.github.io/grand-theft-schlitten/
 ## Steuern
 
 - **PC:** WASD oder Pfeiltasten. Vorwärts, rückwärts, links und rechts lenken.
-- **Handy:** Automatisch Gas. Antippen der linken oder rechten Hälfte lenkt um 45°. Beide Hälften gleichzeitig bremsen.
+- **Handy:** Automatisch Gas. Kurzes Antippen der linken oder rechten Hälfte lenkt um 30° (sanft über 0,35 s). Drei Tipps ergeben eine 90°-Kurve. Beide Hälften gleichzeitig bremsen.
+
+## Credits
+
+Van, verschneite Bäume, der geschmückte Baum, Schneemänner, Geschenke und Lichterketten stammen aus [Kenney](https://kenney.nl) Car Kit und Holiday Kit (CC0). Die Holzhäuser mit Satteldach, Schneedecken, Straßen und FX sind eigenes Low-Poly.
 
 ## Entwickeln
 

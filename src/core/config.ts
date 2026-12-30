@@ -10,25 +10,26 @@ export const MAX_COMBO = 4;
 export const SNOWMAN_PENALTY = 2;
 export const FENCE_PENALTY = 3;
 
-export const IMPULSE_DEG = 45;
-export const IMPULSE_TIME = 0.2;
+export const IMPULSE_DEG = 30;
+export const IMPULSE_TIME = 0.35;
 export const MAX_QUEUED_DEG = 180;
 export const TAP_DELAY = 0.08;
 
 export const CAR_RADIUS = 1.15;
 export const CAR_AXLE = 1.55;
-export const CAR_MAX_SPEED = 25;
-export const CAR_REVERSE_SPEED = 11;
-export const CAR_ACCEL = 34;
-export const CAR_BRAKE = 52;
-export const CAR_COAST = 9;
-export const CAR_STEER = 2.55;
-export const CAR_SLIP = 13;
+export const CAR_MAX_SPEED = 15;
+export const CAR_REVERSE_SPEED = 8;
+export const CAR_ACCEL = 18;
+export const CAR_BRAKE = 38;
+export const CAR_COAST = 10;
+export const CAR_STEER = 1.58;
+export const CAR_STEER_SMOOTH = 11;
+export const CAR_SLIP = 18;
 
-export const FOG_COLOR = 0x6d82a0;
+export const FOG_COLOR = 0x5e73ad;
 export const FOG_NEAR = 48;
-export const FOG_FAR = 150;
-export const CAMERA_FAR = 180;
+export const FOG_FAR = 155;
+export const CAMERA_FAR = 220;
 
 export const HIGHSCORE_KEY = "grand-theft-schlitten.highscore";
 

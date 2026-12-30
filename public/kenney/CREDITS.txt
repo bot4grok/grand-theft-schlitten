@@ -1,0 +1,6 @@
+Kenney CC0 assets (https://kenney.nl)
+- Car Kit — delivery van (recolored festive red in-game)
+- Holiday Kit — snowy trees, decorated tree, snowman, eave light strings
+License: CC0 1.0
+
+Houses are custom low-poly cabins with pitched snow roofs. City Kit Suburban models were dropped because they are 1 m tiles that did not fit the lots.
